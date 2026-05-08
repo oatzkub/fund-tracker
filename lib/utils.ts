@@ -1,17 +1,3 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-
-export function fmt(n: number, decimals = 2): string {
-  return n.toLocaleString("th-TH", {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  })
-}
-
 export function fmtUSD(n: number): string {
   if (n >= 1e9) return `$${(n / 1e9).toFixed(2)}B`
   if (n >= 1e6) return `$${(n / 1e6).toFixed(2)}M`
@@ -22,18 +8,6 @@ export function fmtUSD(n: number): string {
 export function fmtPct(n: number, showPlus = true): string {
   const s = n.toFixed(2) + "%"
   return showPlus && n > 0 ? "+" + s : s
-}
-
-export function colorForReturn(n: number): string {
-  if (n > 0) return "text-accent-green"
-  if (n < 0) return "text-accent-red"
-  return "text-text-secondary"
-}
-
-export function bgColorForReturn(n: number): string {
-  if (n > 0) return "bg-accent-green/10 border-accent-green/30"
-  if (n < 0) return "bg-accent-red/10 border-accent-red/30"
-  return "bg-bg-card border-bg-border"
 }
 
 // Mock monthly return generator (for demo when SEC API fails)

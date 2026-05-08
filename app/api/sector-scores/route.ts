@@ -17,6 +17,14 @@ type WeeklyPoint = {
   adjustedClose: number
 }
 
+type MonthlyLeaderPoint = {
+  month: string
+  sector: string
+  ticker: string
+  role: "leader" | "follower" | "defensive"
+  returnPct: number
+}
+
 type SectorScoreResponseItem = {
   sector: string
   etf: string
@@ -32,6 +40,8 @@ type SectorScoreResponseItem = {
   source: "alphavantage" | "fallback"
   historyPoints: number
 }
+
+type RequestSource = "temporary" | "env" | "fallback"
 
 type RangeKey = "6m" | "1y" | "2y"
 
@@ -58,8 +68,8 @@ function isAlphaVantageRateLimit(payload: Record<string, unknown>) {
   return typeof payload["Note"] === "string" || typeof payload["Information"] === "string" || typeof payload["Error Message"] === "string"
 }
 
-async function fetchWeeklyAdjusted(symbol: string): Promise<WeeklyPoint[] | null> {
-  const apiKey = process.env.ALPHAVANTAGE_API_KEY
+async function fetchWeeklyAdjusted(symbol: string, requestApiKey?: string | null): Promise<WeeklyPoint[] | null> {
+  const apiKey = requestApiKey || process.env.ALPHAVANTAGE_API_KEY
   if (!apiKey) return null
 
   const url = new URL("https://www.alphavantage.co/query")
@@ -87,6 +97,78 @@ async function fetchWeeklyAdjusted(symbol: string): Promise<WeeklyPoint[] | null
   return entries.length > 0 ? entries : null
 }
 
+function toMonthlySeries(history: WeeklyPoint[]) {
+  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date))
+  const byMonth = new Map<string, WeeklyPoint>()
+
+  for (const point of sorted) {
+    byMonth.set(point.date.slice(0, 7), point)
+  }
+
+  return Array.from(byMonth.entries())
+    .map(([month, point]) => ({
+      month,
+      adjustedClose: point.adjustedClose,
+    }))
+    .sort((a, b) => a.month.localeCompare(b.month))
+}
+
+function calculateTrailingReturn(series: Array<{ month: string; adjustedClose: number }>, monthsBack: number) {
+  if (series.length <= monthsBack) return null
+
+  const latest = series[series.length - 1]
+  const past = series[series.length - 1 - monthsBack]
+  if (!latest || !past || latest.adjustedClose <= 0 || past.adjustedClose <= 0) return null
+
+  return ((latest.adjustedClose - past.adjustedClose) / past.adjustedClose) * 100
+}
+
+function buildMonthlyLeaderTimeline(histories: Array<(typeof GLOBAL_SECTORS)[number] & { history: WeeklyPoint[] | null }>) {
+  const monthlyBySector = histories.map((item) => {
+    const monthly = toMonthlySeries(item.history ?? [])
+    const monthIndex = new Map(monthly.map((point, index) => [point.month, index]))
+
+    return {
+      ...item,
+      monthly,
+      monthIndex,
+    }
+  })
+
+  const allMonths = Array.from(
+    new Set(monthlyBySector.flatMap((item) => item.monthly.map((point) => point.month))),
+  ).sort()
+
+  const timelineMonths = allMonths.slice(-48)
+  const timeline: MonthlyLeaderPoint[] = []
+
+  for (const month of timelineMonths) {
+    let best: MonthlyLeaderPoint | null = null
+
+    for (const item of monthlyBySector) {
+      const index = item.monthIndex.get(month)
+      if (index === undefined || index < 12) continue
+
+      const returnPct = calculateTrailingReturn(item.monthly.slice(0, index + 1), 12)
+      if (returnPct === null) continue
+
+      if (!best || returnPct > best.returnPct) {
+        best = {
+          month,
+          sector: item.sector,
+          ticker: item.ticker,
+          role: item.role,
+          returnPct,
+        }
+      }
+    }
+
+    if (best) timeline.push(best)
+  }
+
+  return timeline
+}
+
 function fallbackRawScore(item: (typeof GLOBAL_SECTORS)[number]) {
   return FALLBACK_RAW[item.role] + STYLE_BONUS[item.style]
 }
@@ -96,11 +178,17 @@ export async function GET(req: Request) {
     const url = new URL(req.url)
     const range = (url.searchParams.get("range") as RangeKey) || "1y"
     const lookbackWeeks = RANGE_TO_WEEKS[range] ?? RANGE_TO_WEEKS["1y"]
+    const requestApiKey = req.headers.get("x-alphavantage-api-key")?.trim() || null
+    const requestSource: RequestSource = requestApiKey
+      ? "temporary"
+      : process.env.ALPHAVANTAGE_API_KEY
+        ? "env"
+        : "fallback"
 
     const histories = await Promise.all(
       GLOBAL_SECTORS.map(async (item) => ({
         ...item,
-        history: await fetchWeeklyAdjusted(item.ticker),
+        history: await fetchWeeklyAdjusted(item.ticker, requestApiKey),
       })),
     )
 
@@ -115,6 +203,7 @@ export async function GET(req: Request) {
     const normalized = normalizeRotationScores(rawItems)
     const sorted = [...normalized].sort((a, b) => b.rotationScore - a.rotationScore)
     const leader = sorted[0]
+    const timeline = hasLiveData ? buildMonthlyLeaderTimeline(histories) : []
 
     const sectors: SectorScoreResponseItem[] = sorted.map((item, index) => ({
       sector: item.sector,
@@ -135,12 +224,22 @@ export async function GET(req: Request) {
     return NextResponse.json({
       sectors,
       source: hasLiveData ? "alphavantage" : "fallback",
+      authSource: requestSource,
       range,
       lookbackWeeks,
       updatedAt: new Date().toISOString(),
+      timeline,
       note: hasLiveData
-        ? "Scores are derived from weekly adjusted historical ETF data."
-        : "Historical data is unavailable, so the page is using a fallback heuristic until ALPHAVANTAGE_API_KEY is configured.",
+        ? requestSource === "temporary"
+          ? "Scores are derived from weekly adjusted historical ETF data using a one-time request key."
+          : requestSource === "env"
+            ? "Scores are derived from weekly adjusted historical ETF data using the configured environment key."
+            : "Scores are derived from weekly adjusted historical ETF data."
+        : requestSource === "temporary"
+          ? "The one-time request key was sent, but live historical data is still unavailable right now, so the page is using fallback scores."
+          : requestSource === "env"
+            ? "The configured environment key was sent, but live historical data is still unavailable right now, so the page is using fallback scores."
+            : "Historical data is unavailable, so the page is using a fallback heuristic until an API key is provided.",
     })
   } catch (error) {
     return NextResponse.json(

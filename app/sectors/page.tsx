@@ -18,11 +18,21 @@ type ScoreSector = GlobalSectorItem & {
   historyPoints: number
 }
 
+type TimelineSector = {
+  month: string
+  sector: string
+  ticker: string
+  role: SectorRole
+  returnPct: number
+}
+
 type SectorScorePayload = {
   sectors: ScoreSector[]
   source: "alphavantage" | "fallback"
+  authSource: "temporary" | "env" | "fallback"
   range: "6m" | "1y" | "2y"
   lookbackWeeks: number
+  timeline: TimelineSector[]
   updatedAt: string
   note: string
 }
@@ -57,11 +67,22 @@ function styleBadge(style: SectorStyle) {
   }
 }
 
+function monthLabelFromKey(month: string) {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleString("en-US", { month: "short", timeZone: "UTC" })
+}
+
+function yearLabelFromKey(month: string) {
+  return new Date(`${month}-01T00:00:00Z`).getUTCFullYear()
+}
+
 export default function SectorsPage() {
   const [range, setRange] = useState<"6m" | "1y" | "2y">("1y")
   const [filter, setFilter] = useState<FilterKey>("all")
   const [sortKey, setSortKey] = useState<SortKey>("rotationScore")
   const [search, setSearch] = useState("")
+  const [alphaKey, setAlphaKey] = useState("")
+  const [showAlphaKey, setShowAlphaKey] = useState(false)
+  const [refreshTick, setRefreshTick] = useState(0)
   const [data, setData] = useState<SectorScorePayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -71,8 +92,10 @@ export default function SectorsPage() {
     let alive = true
     setLoading(true)
     setError(null)
+    const currentKey = alphaKey.trim()
+    const headers = currentKey ? { "x-alphavantage-api-key": currentKey } : undefined
 
-    fetch(`/api/sector-scores?range=${range}`)
+    fetch(`/api/sector-scores?range=${range}`, { headers })
       .then((response) => {
         if (!response.ok) throw new Error(`Request failed (${response.status})`)
         return response.json()
@@ -88,12 +111,17 @@ export default function SectorsPage() {
       })
       .finally(() => {
         if (alive) setLoading(false)
+        if (alive && currentKey) setAlphaKey("")
       })
 
     return () => {
       alive = false
     }
-  }, [range])
+  }, [range, refreshTick])
+
+  const loadWithKey = () => {
+    setRefreshTick((current) => current + 1)
+  }
 
   const sortedAll = useMemo(() => {
     return [...(data?.sectors ?? [])].sort((a, b) => b.rotationScore - a.rotationScore)
@@ -143,6 +171,44 @@ export default function SectorsPage() {
     }
   }, [data])
 
+  const requestSourceLabel = useMemo(() => {
+    if (!data?.authSource) return "Waiting for data"
+    if (data.authSource === "temporary") return "Used one-time request key"
+    if (data.authSource === "env") return "Used `.env.local` key"
+    return "Using deterministic fallback"
+  }, [data])
+
+  const requestSourceTone = useMemo(() => {
+    if (!data?.authSource) return "border-bg-border bg-bg-base text-text-muted"
+    if (data.authSource === "fallback") return "border-accent-amber/20 bg-accent-amber/10 text-text-primary"
+    return "border-accent-green/20 bg-accent-green/10 text-text-primary"
+  }, [data])
+
+  const timelineRows = useMemo(() => {
+    const months = data?.timeline ?? []
+    const rows: Array<{ label: string; items: TimelineSector[] }> = []
+
+    for (let index = 0; index < months.length; index += 12) {
+      const items = months.slice(index, index + 12)
+      if (!items.length) continue
+
+      const first = items[0]
+      const last = items[items.length - 1]
+      rows.push({
+        label: `${monthLabelFromKey(first.month)} ${yearLabelFromKey(first.month)} - ${monthLabelFromKey(last.month)} ${yearLabelFromKey(last.month)}`,
+        items,
+      })
+    }
+
+    return rows
+  }, [data])
+
+  function roleTone(role: SectorRole) {
+    if (role === "leader") return "border-accent-green/30 bg-accent-green/10 text-accent-green"
+    if (role === "follower") return "border-accent-amber/30 bg-accent-amber/10 text-accent-amber"
+    return "border-accent-blue/30 bg-accent-blue/10 text-accent-blue"
+  }
+
   return (
     <div className="max-w-6xl space-y-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
@@ -191,14 +257,60 @@ export default function SectorsPage() {
                 }`}
               >
                 {item}
-              </button>
+                </button>
             ))}
           </div>
+        </div>
+        <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
+          <label className="block">
+            <span className="text-xs font-mono uppercase tracking-wider text-text-muted">
+              One-time Alpha Vantage API key
+            </span>
+            <div className="mt-2 flex gap-2">
+              <div className="relative flex-1">
+                <input
+                  value={alphaKey}
+                  onChange={(event) => setAlphaKey(event.target.value)}
+                  type={showAlphaKey ? "text" : "password"}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") loadWithKey()
+                  }}
+                  placeholder="Paste key for this request only"
+                  className="w-full rounded-lg border border-bg-border bg-bg-base px-3 py-2 pr-16 text-sm text-text-primary outline-none placeholder:text-text-muted"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAlphaKey((current) => !current)}
+                  className="absolute right-1 top-1 rounded-md border border-bg-border bg-bg-card px-2 py-1 text-[10px] font-mono uppercase tracking-wider text-text-muted transition-colors hover:border-accent-green/40 hover:text-text-primary"
+                >
+                  {showAlphaKey ? "Hide" : "Show"}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={loadWithKey}
+                className="rounded-lg border border-accent-green/40 bg-accent-green/10 px-4 py-2 text-sm font-mono uppercase tracking-wider text-accent-green transition-colors hover:bg-accent-green/20"
+              >
+                Use key now
+              </button>
+            </div>
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2 text-xs text-text-muted">
+          <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">
+            Key is sent only with the next request
+          </span>
+          <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">
+            It is cleared after the request completes
+          </span>
         </div>
         <div className="mt-4 flex flex-wrap gap-2 text-xs text-text-muted">
           <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">Source: {data?.source ?? "..."}</span>
           <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">As of: {data?.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "..."}</span>
           <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">Weeks used: {data?.lookbackWeeks ?? "..."}</span>
+          <span className={`rounded-full border px-2 py-1 ${requestSourceTone}`}>{requestSourceLabel}</span>
         </div>
       </section>
 
@@ -499,9 +611,63 @@ export default function SectorsPage() {
         </div>
       </section>
 
+      <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
+        <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+          <div>
+            <div className="text-xs font-mono uppercase tracking-wider text-text-muted">
+              12-month leader history
+            </div>
+            <p className="mt-2 text-sm text-text-secondary">
+              Four years of horizontal month boxes. Each box shows the sector with the strongest trailing 12-month return at that point in time.
+            </p>
+          </div>
+          <div className="text-xs text-text-muted">Each row spans 12 consecutive months across the last 4 years</div>
+        </div>
+
+        {timelineRows.length > 0 ? (
+          <div className="mt-4 space-y-3 overflow-x-auto pb-1">
+            <div className="min-w-[1120px] space-y-3">
+              {timelineRows.map((row) => (
+                <div key={row.label} className="grid grid-cols-[220px_repeat(12,minmax(0,1fr))] gap-2">
+                  <div className="flex items-center rounded-xl border border-bg-border bg-bg-base px-3 py-3 text-xs font-mono uppercase tracking-wider text-text-muted">
+                    {row.label}
+                  </div>
+                  {row.items.map((item) => {
+                    return (
+                      <div
+                        key={`${row.label}-${item.month}`}
+                        className={`rounded-xl border px-3 py-3 ${roleTone(item.role)}`}
+                        title={`${monthLabelFromKey(item.month)} ${yearLabelFromKey(item.month)}: ${item.sector} led with ${item.returnPct.toFixed(1)}% trailing 12-month return`}
+                      >
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-current/70">
+                          {monthLabelFromKey(item.month)}
+                        </div>
+                        <div className="mt-1 text-sm font-semibold leading-tight text-text-primary">
+                          {item.ticker}
+                        </div>
+                        <div className="mt-1 text-[11px] leading-tight text-text-secondary">
+                          {item.sector}
+                        </div>
+                        <div className="mt-2 font-mono text-[11px] text-text-muted">
+                          {item.returnPct.toFixed(1)}%
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-xl border border-bg-border bg-bg-base/70 p-4 text-sm text-text-muted">
+            Timeline appears after live historical data loads with an API key.
+          </div>
+        )}
+      </section>
+
       <section className="rounded-2xl border border-accent-green/20 bg-accent-green/10 p-5 text-sm text-text-primary">
-        Historical score normalization uses weekly adjusted ETF data when `ALPHAVANTAGE_API_KEY` is available.
-        Otherwise, the page falls back to a deterministic heuristic until live data is configured.
+        Historical score normalization uses weekly adjusted ETF data when an API key is available.
+        You can paste a one-time key above for a single request, or keep `ALPHAVANTAGE_API_KEY` in `.env.local` as a fallback.
       </section>
     </div>
   )

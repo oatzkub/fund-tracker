@@ -1,6 +1,8 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import Script from "next/script"
 import type { ReactNode } from "react"
+import ThemeToggle from "@/components/theme-toggle"
 import "./globals.css"
 
 export const metadata: Metadata = {
@@ -16,16 +18,28 @@ const NAV_LINKS = [
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
       <body className="grid-bg">
+        <Script
+          id="theme-init"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var k='fundradar-theme';var t=localStorage.getItem(k);if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;}catch(e){}})();`,
+          }}
+        />
         <div className="flex min-h-screen flex-col md:flex-row">
           <aside className="relative z-50 flex w-full flex-col border-b border-bg-border bg-bg-card md:fixed md:left-0 md:top-0 md:h-screen md:w-56 md:border-b-0 md:border-r">
             <div className="border-b border-bg-border p-5">
-              <div className="font-display text-xl font-bold tracking-tight text-text-primary">
-                Fund<span className="text-accent-green">Radar</span>
-              </div>
-              <div className="mt-0.5 font-mono text-[10px] uppercase tracking-widest text-text-muted">
-                Sector intelligence
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="font-display text-xl font-bold tracking-tight text-text-primary">
+                    Fund<span className="text-accent-green">Radar</span>
+                  </div>
+                  <div className="mt-0.5 font-mono text-[10px] uppercase tracking-widest text-text-muted">
+                    Sector intelligence
+                  </div>
+                </div>
+                <ThemeToggle />
               </div>
             </div>
 
