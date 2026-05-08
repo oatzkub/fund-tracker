@@ -8,7 +8,7 @@ export const TRACKED_COINS = {
   ethereum: { id: "ethereum", symbol: "ETH", name: "Ethereum", color: "#627eea" },
   solana:   { id: "solana",   symbol: "SOL", name: "Solana",   color: "#9945ff" },
   binancecoin: { id: "binancecoin", symbol: "BNB", name: "BNB", color: "#f0b90b" },
-}
+} as const
 
 export type CoinId = keyof typeof TRACKED_COINS
 
