@@ -1,18 +1,31 @@
 "use client"
 
-import { useMemo, useState } from "react"
-import {
-  GLOBAL_SECTORS,
-  ROTATION_CYCLES,
-  validateGlobalSectors,
-  type GlobalSectorItem,
-  type SectorRole,
-} from "@/lib/dashboard-data"
+import { useEffect, useMemo, useState } from "react"
+import { validateGlobalSectors, type GlobalSectorItem, type SectorRole, type SectorStyle } from "@/lib/dashboard-data"
+import { progressPercent } from "@/lib/rotation-logic"
 
 validateGlobalSectors()
 
 type SortKey = "rotationScore" | "expenseRatio" | "ticker" | "sector"
 type FilterKey = "all" | SectorRole
+
+type ScoreSector = GlobalSectorItem & {
+  rawScore: number
+  rotationScore: number
+  leadMonths: number
+  countdownMonths: number
+  source: "alphavantage" | "fallback"
+  historyPoints: number
+}
+
+type SectorScorePayload = {
+  sectors: ScoreSector[]
+  source: "alphavantage" | "fallback"
+  range: "6m" | "1y" | "2y"
+  lookbackWeeks: number
+  updatedAt: string
+  note: string
+}
 
 const ROLE_LABELS: Record<SectorRole, string> = {
   leader: "Leader",
@@ -31,7 +44,7 @@ function expenseToNumber(value: string) {
   return Number.parseFloat(value.replace("%", ""))
 }
 
-function styleBadge(style: GlobalSectorItem["style"]) {
+function styleBadge(style: SectorStyle) {
   switch (style) {
     case "growth":
       return "border-accent-blue/30 bg-accent-blue/10 text-accent-blue"
@@ -45,13 +58,59 @@ function styleBadge(style: GlobalSectorItem["style"]) {
 }
 
 export default function SectorsPage() {
+  const [range, setRange] = useState<"6m" | "1y" | "2y">("1y")
   const [filter, setFilter] = useState<FilterKey>("all")
   const [sortKey, setSortKey] = useState<SortKey>("rotationScore")
   const [search, setSearch] = useState("")
+  const [data, setData] = useState<SectorScorePayload | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [selectedTicker, setSelectedTicker] = useState<string | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    setLoading(true)
+    setError(null)
+
+    fetch(`/api/sector-scores?range=${range}`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Request failed (${response.status})`)
+        return response.json()
+      })
+      .then((payload: SectorScorePayload) => {
+        if (!alive) return
+        setData(payload)
+        setSelectedTicker((current) => current ?? payload.sectors[0]?.ticker ?? null)
+      })
+      .catch((err: Error) => {
+        if (!alive) return
+        setError(err.message)
+      })
+      .finally(() => {
+        if (alive) setLoading(false)
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [range])
+
+  const sortedAll = useMemo(() => {
+    return [...(data?.sectors ?? [])].sort((a, b) => b.rotationScore - a.rotationScore)
+  }, [data])
+
+  const leader = sortedAll[0]
+  const leaderLeadMonths = leader?.leadMonths ?? 0
+  const leaderProgress = leaderLeadMonths > 0 ? Math.max(1, leaderLeadMonths - 1) : 0
+  const remainingLeadMonths = leaderLeadMonths > 0 ? Math.max(0, leaderLeadMonths - leaderProgress) : 0
+  const nextTwo = sortedAll.slice(1, 3)
+  const selected = useMemo(() => {
+    return (data?.sectors ?? []).find((item) => item.ticker === selectedTicker) ?? leader ?? null
+  }, [data, leader, selectedTicker])
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
-    const items = GLOBAL_SECTORS.filter((item) => {
+    const items = (data?.sectors ?? []).filter((item) => {
       const roleOk = filter === "all" || item.role === filter
       const searchOk =
         needle.length === 0 ||
@@ -68,11 +127,21 @@ export default function SectorsPage() {
       if (sortKey === "sector") return a.sector.localeCompare(b.sector)
       return b.rotationScore - a.rotationScore
     })
-  }, [filter, search, sortKey])
+  }, [data, filter, search, sortKey])
 
-  const topThree = useMemo(() => [...GLOBAL_SECTORS].sort((a, b) => b.rotationScore - a.rotationScore).slice(0, 3), [])
-  const defensiveCount = GLOBAL_SECTORS.filter((item) => item.role === "defensive").length
-  const avgExpense = (GLOBAL_SECTORS.reduce((sum, item) => sum + expenseToNumber(item.expenseRatio), 0) / GLOBAL_SECTORS.length).toFixed(2)
+  const avgExpense = useMemo(() => {
+    const sectors = data?.sectors ?? []
+    if (!sectors.length) return "0.00"
+    return (sectors.reduce((sum, item) => sum + expenseToNumber(item.expenseRatio), 0) / sectors.length).toFixed(2)
+  }, [data])
+  const defensiveCount = useMemo(() => (data?.sectors ?? []).filter((item) => item.role === "defensive").length, [data])
+  const movers = useMemo(() => {
+    const sectors = data?.sectors ?? []
+    return {
+      top: [...sectors].sort((a, b) => b.rotationScore - a.rotationScore).slice(0, 3),
+      bottom: [...sectors].sort((a, b) => a.rotationScore - b.rotationScore).slice(0, 3),
+    }
+  }, [data])
 
   return (
     <div className="max-w-6xl space-y-6">
@@ -90,7 +159,7 @@ export default function SectorsPage() {
 
       <section className="grid gap-4 md:grid-cols-3">
         {[
-          { label: "Top rotation", value: topThree[0]?.ticker ?? "-", sub: topThree[0]?.etf ?? "No data" },
+          { label: "Leader", value: leader?.ticker ?? "-", sub: leader?.etf ?? "No data" },
           { label: "Avg expense", value: `${avgExpense}%`, sub: "Across global sector ETFs" },
           { label: "Defensive buckets", value: String(defensiveCount), sub: "Healthcare, staples, utilities, REIT" },
         ].map((card) => (
@@ -100,6 +169,216 @@ export default function SectorsPage() {
             <div className="mt-1 text-sm text-text-secondary">{card.sub}</div>
           </div>
         ))}
+      </section>
+
+      <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Comparison window</div>
+            <p className="mt-2 text-sm text-text-secondary">
+              Switch the historical lookback to compare how the ranking changes across different timeframes.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            {(["6m", "1y", "2y"] as const).map((item) => (
+              <button
+                key={item}
+                onClick={() => setRange(item)}
+                className={`rounded-lg border px-3 py-1.5 text-xs font-mono uppercase tracking-wider transition-all ${
+                  range === item
+                    ? "border-accent-green/50 bg-accent-green/10 text-accent-green"
+                    : "border-bg-border text-text-secondary hover:border-accent-green/30"
+                }`}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2 text-xs text-text-muted">
+          <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">Source: {data?.source ?? "..."}</span>
+          <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">As of: {data?.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "..."}</span>
+          <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1">Weeks used: {data?.lookbackWeeks ?? "..."}</span>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
+          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">
+            Current leader and expected lead duration
+          </div>
+          <div className="mt-4 rounded-2xl border border-bg-border bg-bg-base/70 p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs uppercase tracking-widest text-text-muted">Current leader</div>
+                <div className="mt-2 text-2xl font-display font-bold text-text-primary">
+                  {leader?.sector ?? "Loading..."}
+                </div>
+                <div className="mt-1 text-sm text-text-secondary">
+                  {leader ? `${leader.etf} (${leader.ticker})` : "Fetching historical ETF data..."}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs uppercase tracking-widest text-text-muted">Lead estimate</div>
+                <div className="mt-2 font-display text-3xl font-bold text-accent-green">
+                  {leaderLeadMonths > 0 ? `${leaderLeadMonths} mo` : "-"}
+                </div>
+                <div className="mt-1 text-xs text-text-muted">
+                  {data?.source === "alphavantage"
+                    ? "Computed from weekly adjusted history"
+                    : "Fallback heuristic until API key is configured"}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              <div className="mb-2 flex items-center justify-between text-xs text-text-muted">
+                <span>Progress through leader phase</span>
+                <span>
+                  {leaderLeadMonths > 0 ? `${leaderProgress}/${leaderLeadMonths} months` : "-"}
+                </span>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-bg-card">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-accent-green to-accent-blue"
+                  style={{ width: `${progressPercent(leaderProgress, leaderLeadMonths)}%` }}
+                />
+              </div>
+              <div className="mt-2 text-xs text-text-secondary">
+                Estimated remaining lead time:{" "}
+                <span className="font-mono text-text-primary">{remainingLeadMonths} month(s)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {loading ? (
+              <div className="rounded-2xl border border-bg-border bg-bg-base/70 p-4 text-sm text-text-muted">
+                Loading sector scores...
+              </div>
+            ) : error ? (
+              <div className="rounded-2xl border border-accent-red/30 bg-accent-red/10 p-4 text-sm text-accent-red">
+                {error}
+              </div>
+            ) : (
+              data?.note ? (
+                <div className="rounded-2xl border border-accent-amber/20 bg-accent-amber/10 p-4 text-sm text-text-primary">
+                  {data.note}
+                </div>
+              ) : null
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-5">
+          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">
+            Next likely replacements
+          </div>
+          <div className="mt-4 space-y-3">
+            {nextTwo.map((item) => (
+              <div key={item.ticker} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs uppercase tracking-widest text-text-muted">{ROLE_LABELS[item.role]}</div>
+                    <div className="mt-1 font-semibold text-text-primary">{item.sector}</div>
+                  </div>
+                  <div className="font-mono text-lg font-bold text-accent-amber">
+                    {item.countdownMonths} mo
+                  </div>
+                </div>
+                <div className="mt-2 text-sm text-text-secondary">{item.etf}</div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg-card">
+                  <div
+                    className="h-full rounded-full bg-accent-amber"
+                    style={{ width: `${progressPercent(leaderLeadMonths - item.countdownMonths, leaderLeadMonths)}%` }}
+                  />
+                </div>
+                <div className="mt-2 text-xs text-text-muted">
+                  Estimated takeover countdown
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
+          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Top and bottom movers</div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div>
+              <div className="mb-2 text-sm font-semibold text-text-primary">Top movers</div>
+              <div className="space-y-2">
+                {movers.top.map((item, index) => (
+                  <button
+                    key={item.ticker}
+                    onClick={() => setSelectedTicker(item.ticker)}
+                    className="flex w-full items-center justify-between rounded-xl border border-bg-border bg-bg-base/70 px-4 py-3 text-left transition-colors hover:bg-bg-hover"
+                  >
+                    <div>
+                      <div className="text-xs uppercase tracking-widest text-text-muted">#{index + 1}</div>
+                      <div className="mt-1 font-medium text-text-primary">{item.sector}</div>
+                    </div>
+                    <div className="font-mono text-accent-green">{item.rotationScore}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-2 text-sm font-semibold text-text-primary">Bottom movers</div>
+              <div className="space-y-2">
+                {movers.bottom.map((item, index) => (
+                  <button
+                    key={item.ticker}
+                    onClick={() => setSelectedTicker(item.ticker)}
+                    className="flex w-full items-center justify-between rounded-xl border border-bg-border bg-bg-base/70 px-4 py-3 text-left transition-colors hover:bg-bg-hover"
+                  >
+                    <div>
+                      <div className="text-xs uppercase tracking-widest text-text-muted">#{index + 1}</div>
+                      <div className="mt-1 font-medium text-text-primary">{item.sector}</div>
+                    </div>
+                    <div className="font-mono text-accent-red">{item.rotationScore}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-5">
+          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Sector detail</div>
+          {selected ? (
+            <div className="mt-4 space-y-4">
+              <div>
+                <div className="text-xs uppercase tracking-widest text-text-muted">{ROLE_LABELS[selected.role]}</div>
+                <div className="mt-1 text-2xl font-display font-bold text-text-primary">{selected.sector}</div>
+                <div className="mt-1 text-sm text-text-secondary">{selected.etf} ({selected.ticker})</div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-bg-base p-3">
+                  <div className="text-xs text-text-muted">Rotation score</div>
+                  <div className="mt-1 font-mono text-lg font-bold text-text-primary">{selected.rotationScore}</div>
+                </div>
+                <div className="rounded-xl bg-bg-base p-3">
+                  <div className="text-xs text-text-muted">Lead months</div>
+                  <div className="mt-1 font-mono text-lg font-bold text-text-primary">{selected.leadMonths}</div>
+                </div>
+              </div>
+              <div className="rounded-xl border border-bg-border bg-bg-base/70 p-3">
+                <div className="text-xs uppercase tracking-widest text-text-muted">Why it ranks here</div>
+                <div className="mt-2 text-sm text-text-secondary">
+                  {selected.highlight}
+                </div>
+              </div>
+              <div className="rounded-xl border border-bg-border bg-bg-base/70 p-3">
+                <div className="text-xs uppercase tracking-widest text-text-muted">Range view</div>
+                <div className="mt-2 text-sm text-text-secondary">
+                  Compared using {range.toUpperCase()} historical window with {selected.historyPoints} weekly points.
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
       </section>
 
       <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
@@ -161,6 +440,7 @@ export default function SectorsPage() {
                 <th className="px-4 py-3">Role</th>
                 <th className="px-4 py-3">Style</th>
                 <th className="px-4 py-3">Focus</th>
+                <th className="px-4 py-3">Strength</th>
               </tr>
             </thead>
             <tbody>
@@ -170,7 +450,9 @@ export default function SectorsPage() {
                     <div className="font-medium text-text-primary">
                       #{index + 1} {item.sector}
                     </div>
-                    <div className="text-xs text-text-muted">Rotation score {item.rotationScore}</div>
+                    <div className="text-xs text-text-muted">
+                      Lead {item.leadMonths} mo | History {item.historyPoints} w
+                    </div>
                   </td>
                   <td className="px-4 py-4 text-text-secondary">{item.etf}</td>
                   <td className="px-4 py-4 font-mono text-accent-blue">{item.ticker}</td>
@@ -186,6 +468,30 @@ export default function SectorsPage() {
                     </span>
                   </td>
                   <td className="px-4 py-4 text-text-secondary">{item.highlight}</td>
+                  <td className="px-4 py-4">
+                    <div className="w-36">
+                      <div className="mb-1 flex items-center justify-between text-[10px] font-mono text-text-muted">
+                        <span>{item.rotationScore}</span>
+                        <span>100</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-bg-base">
+                        <div
+                          className={`h-full rounded-full ${
+                            item.role === "leader"
+                              ? "bg-accent-green"
+                              : item.role === "follower"
+                                ? "bg-accent-amber"
+                                : "bg-accent-blue"
+                          }`}
+                          style={{ width: `${item.rotationScore}%` }}
+                          title={`Rotation strength ${item.rotationScore}/100`}
+                        />
+                      </div>
+                      <div className="mt-1 text-[10px] font-mono text-text-muted">
+                        Raw {item.rawScore.toFixed(2)} | Source {item.source}
+                      </div>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -193,50 +499,9 @@ export default function SectorsPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
-          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">
-            Rotation signals, sorting, and follow-on notes
-          </div>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            This page is now a global ETF reference only. Ranking is replaced by a reusable rotation score,
-            so you can sort and compare sectors without mixing in Thai fund proxies.
-          </p>
-
-          <div className="mt-5 space-y-4">
-            {ROTATION_CYCLES.map((cycle) => (
-              <div key={cycle.lead} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
-                <div className="text-sm font-semibold text-text-primary">
-                  {cycle.lead} leads -&gt; {cycle.follow}
-                </div>
-                <p className="mt-2 text-sm leading-6 text-text-secondary">{cycle.note}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-bg-border bg-bg-card p-5">
-          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Top 3 global picks</div>
-          <div className="mt-4 space-y-3">
-            {topThree.map((item, index) => (
-              <div key={item.ticker} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-xs uppercase tracking-widest text-text-muted">#{index + 1}</div>
-                    <div className="mt-1 font-semibold text-text-primary">{item.sector}</div>
-                  </div>
-                  <div className="font-mono text-lg font-bold text-accent-green">{item.ticker}</div>
-                </div>
-                <div className="mt-2 text-sm text-text-secondary">{item.etf}</div>
-                <div className="mt-2 text-xs text-text-muted">Score {item.rotationScore} | {item.expenseRatio}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-5 rounded-2xl border border-accent-green/20 bg-accent-green/10 p-4 text-sm text-text-primary">
-            Validation is built in: the page will fail fast if a non-global or Thai fund reference is added back.
-          </div>
-        </div>
+      <section className="rounded-2xl border border-accent-green/20 bg-accent-green/10 p-5 text-sm text-text-primary">
+        Historical score normalization uses weekly adjusted ETF data when `ALPHAVANTAGE_API_KEY` is available.
+        Otherwise, the page falls back to a deterministic heuristic until live data is configured.
       </section>
     </div>
   )

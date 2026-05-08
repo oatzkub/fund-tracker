@@ -1,12 +1,12 @@
 # FundRadar
 
-Sector rotation dashboard with global sector ETFs, DCA backtests, and crypto trailing stops.
+Sector rotation dashboard with global sector ETFs and crypto trailing stops.
 
 ## What it shows
 
-- Global sector ETF reference table
-- Sector rotation leader-follower notes
-- DCA vs momentum backtest
+- Global ETF reference for each Morningstar-style sector
+- Leader / follower / defensive rotation signals
+- Progress bars and countdowns for the current rotation cycle
 - BTC / ETH / SOL / BNB trailing stops
 
 ## Stack
@@ -27,8 +27,18 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+If you want live historical ETF scoring, copy `.env.example` to `.env.local` and set `ALPHAVANTAGE_API_KEY`.
+
+## Checks
+
+```bash
+npm run validate:sectors
+npm run test:rotation
+```
+
 ## Notes
 
-- Sector data is currently generated from deterministic mock returns so the app works without private API keys.
+- The sector page is global ETF only.
+- Thai mutual fund references are blocked by validation.
 - Crypto prices come from CoinGecko public endpoints.
 - This project is for research and educational use only.

@@ -32,7 +32,7 @@ export default function DashboardPage() {
             </div>
             <div className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
               <div className="text-xs uppercase tracking-widest text-text-muted">Use case</div>
-              <div className="mt-2 font-display text-2xl font-bold text-text-primary">Rotation + DCA</div>
+              <div className="mt-2 font-display text-2xl font-bold text-text-primary">Rotation</div>
             </div>
             <div className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
               <div className="text-xs uppercase tracking-widest text-text-muted">Crypto</div>
@@ -159,19 +159,14 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-2">
         <Link href="/sectors" className="rounded-2xl border border-bg-border bg-bg-card p-5 transition-colors hover:border-accent-green/40 hover:bg-bg-hover">
           <div className="text-xs uppercase tracking-widest text-text-muted">01</div>
           <div className="mt-2 font-semibold text-text-primary">Sector Rotation</div>
-          <p className="mt-1 text-sm text-text-secondary">Review monthly sector performance and ranking.</p>
-        </Link>
-        <Link href="/backtest" className="rounded-2xl border border-bg-border bg-bg-card p-5 transition-colors hover:border-accent-amber/40 hover:bg-bg-hover">
-          <div className="text-xs uppercase tracking-widest text-text-muted">02</div>
-          <div className="mt-2 font-semibold text-text-primary">DCA Backtest</div>
-          <p className="mt-1 text-sm text-text-secondary">Simulate DCA and sector rotation outcomes.</p>
+          <p className="mt-1 text-sm text-text-secondary">Track the leading global sector and the next rotation candidates.</p>
         </Link>
         <Link href="/crypto" className="rounded-2xl border border-bg-border bg-bg-card p-5 transition-colors hover:border-accent-blue/40 hover:bg-bg-hover">
-          <div className="text-xs uppercase tracking-widest text-text-muted">03</div>
+          <div className="text-xs uppercase tracking-widest text-text-muted">02</div>
           <div className="mt-2 font-semibold text-text-primary">Trailing Stop</div>
           <p className="mt-1 text-sm text-text-secondary">Track BTC, ETH, SOL, and BNB stop levels.</p>
         </Link>

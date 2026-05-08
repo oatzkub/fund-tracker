@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "validate:sectors": "node scripts/validate-global-sectors.mjs",
+    "test:rotation": "node --test scripts/rotation-logic.test.mjs",
+    "test": "npm run validate:sectors && npm run test:rotation"
   },
   "dependencies": {
     "next": "14.2.35",

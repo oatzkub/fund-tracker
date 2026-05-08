@@ -8,7 +8,6 @@ export interface GlobalSectorItem {
   expenseRatio: string
   highlight: string
   role: SectorRole
-  rotationScore: number
   style: SectorStyle
 }
 
@@ -20,7 +19,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.10%",
     highlight: "Apple, Microsoft, NVIDIA. Fastest growth exposure.",
     role: "leader",
-    rotationScore: 100,
     style: "growth",
   },
   {
@@ -30,7 +28,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Global banks and financial institutions.",
     role: "leader",
-    rotationScore: 95,
     style: "cyclical",
   },
   {
@@ -40,7 +37,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Amazon, Tesla, LVMH, and discretionary spend.",
     role: "follower",
-    rotationScore: 92,
     style: "cyclical",
   },
   {
@@ -50,7 +46,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Alphabet, Meta, Netflix.",
     role: "follower",
-    rotationScore: 90,
     style: "growth",
   },
   {
@@ -60,7 +55,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Transportation, machinery, and aerospace.",
     role: "follower",
-    rotationScore: 86,
     style: "cyclical",
   },
   {
@@ -70,7 +64,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Exxon Mobil, Shell, Chevron.",
     role: "follower",
-    rotationScore: 84,
     style: "cyclical",
   },
   {
@@ -80,7 +73,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Nestle, P&G, Pepsi, lower volatility staples.",
     role: "defensive",
-    rotationScore: 82,
     style: "defensive",
   },
   {
@@ -90,7 +82,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.39%",
     highlight: "Global mining and upstream materials.",
     role: "follower",
-    rotationScore: 80,
     style: "cyclical",
   },
   {
@@ -100,7 +91,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.40%",
     highlight: "Global pharma and medical device leaders.",
     role: "defensive",
-    rotationScore: 78,
     style: "defensive",
   },
   {
@@ -110,7 +100,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.41%",
     highlight: "Power, water, clean energy, and yield.",
     role: "defensive",
-    rotationScore: 76,
     style: "defensive",
   },
   {
@@ -120,7 +109,6 @@ export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
     expenseRatio: "0.14%",
     highlight: "Global REITs and commercial property.",
     role: "defensive",
-    rotationScore: 74,
     style: "income",
   },
 ]
@@ -144,6 +132,8 @@ export const ROTATION_CYCLES = [
 ] as const
 
 export const TRAILING_STOP_LEVELS = [5, 10, 15] as const
+
+export { estimateLeadMonths, estimateCountdownMonths, progressPercent } from "./rotation-logic.js"
 
 const ROLE_SET = new Set<SectorRole>(["leader", "follower", "defensive"])
 

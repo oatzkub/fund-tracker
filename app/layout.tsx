@@ -5,13 +5,12 @@ import "./globals.css"
 
 export const metadata: Metadata = {
   title: "FundRadar - Sector Rotation & Crypto Tracker",
-  description: "Track sector rotation, DCA backtests, and crypto trailing stops.",
+  description: "Track sector rotation and crypto trailing stops.",
 }
 
 const NAV_LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/sectors", label: "Sectors" },
-  { href: "/backtest", label: "Backtest" },
   { href: "/crypto", label: "Crypto" },
 ]
 
