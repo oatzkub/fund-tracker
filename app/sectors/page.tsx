@@ -1,295 +1,243 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
-import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
-import { fmtPct } from "@/lib/utils"
+import { useMemo, useState } from "react"
+import {
+  GLOBAL_SECTORS,
+  ROTATION_CYCLES,
+  validateGlobalSectors,
+  type GlobalSectorItem,
+  type SectorRole,
+} from "@/lib/dashboard-data"
 
-interface SectorData {
-  categoryId: string
-  categoryNameTH: string
-  categoryNameEN: string
-  color: string
-  icon: string
-  monthlyReturns: { yearMonth: string; returnPct: number }[]
-  avgReturn: number
-  winRate: number
-  maxConsecMonths: number
-  currentStreak: number
-  lastMonthReturn: number
-  rank: number
+validateGlobalSectors()
+
+type SortKey = "rotationScore" | "expenseRatio" | "ticker" | "sector"
+type FilterKey = "all" | SectorRole
+
+const ROLE_LABELS: Record<SectorRole, string> = {
+  leader: "Leader",
+  follower: "Follower",
+  defensive: "Defensive",
 }
 
-interface ApiResponse {
-  sectors: SectorData[]
-  correlations: { follower: string; correlation: number }[]
-  months: number
-  updatedAt: string
+const SORT_LABELS: Record<SortKey, string> = {
+  rotationScore: "Rotation strength",
+  expenseRatio: "Expense ratio",
+  ticker: "Ticker",
+  sector: "Sector name",
+}
+
+function expenseToNumber(value: string) {
+  return Number.parseFloat(value.replace("%", ""))
+}
+
+function styleBadge(style: GlobalSectorItem["style"]) {
+  switch (style) {
+    case "growth":
+      return "border-accent-blue/30 bg-accent-blue/10 text-accent-blue"
+    case "cyclical":
+      return "border-accent-amber/30 bg-accent-amber/10 text-accent-amber"
+    case "defensive":
+      return "border-accent-green/30 bg-accent-green/10 text-accent-green"
+    case "income":
+      return "border-accent-red/30 bg-accent-red/10 text-accent-red"
+  }
 }
 
 export default function SectorsPage() {
-  const [data, setData] = useState<ApiResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [months, setMonths] = useState(24)
-  const [selectedSector, setSelectedSector] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [filter, setFilter] = useState<FilterKey>("all")
+  const [sortKey, setSortKey] = useState<SortKey>("rotationScore")
+  const [search, setSearch] = useState("")
 
-  useEffect(() => {
-    let alive = true
-    setLoading(true)
-    setError(null)
+  const filtered = useMemo(() => {
+    const needle = search.trim().toLowerCase()
+    const items = GLOBAL_SECTORS.filter((item) => {
+      const roleOk = filter === "all" || item.role === filter
+      const searchOk =
+        needle.length === 0 ||
+        item.sector.toLowerCase().includes(needle) ||
+        item.etf.toLowerCase().includes(needle) ||
+        item.ticker.toLowerCase().includes(needle) ||
+        item.highlight.toLowerCase().includes(needle)
+      return roleOk && searchOk
+    })
 
-    fetch(`/api/funds?months=${months}`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`Request failed (${response.status})`)
-        return response.json()
-      })
-      .then((payload: ApiResponse) => {
-        if (!alive) return
-        setData(payload)
-        setSelectedSector(payload.sectors[0]?.categoryId ?? null)
-      })
-      .catch((err: Error) => {
-        if (!alive) return
-        setError(err.message)
-      })
-      .finally(() => {
-        if (alive) setLoading(false)
-      })
+    return [...items].sort((a, b) => {
+      if (sortKey === "expenseRatio") return expenseToNumber(a.expenseRatio) - expenseToNumber(b.expenseRatio)
+      if (sortKey === "ticker") return a.ticker.localeCompare(b.ticker)
+      if (sortKey === "sector") return a.sector.localeCompare(b.sector)
+      return b.rotationScore - a.rotationScore
+    })
+  }, [filter, search, sortKey])
 
-    return () => {
-      alive = false
-    }
-  }, [months])
-
-  const selected = data?.sectors.find((sector) => sector.categoryId === selectedSector) ?? null
-  const chartData = useMemo(
-    () =>
-      (data?.sectors ?? []).map((sector) => ({
-        name: `${sector.icon} ${sector.categoryNameEN}`,
-        return: sector.lastMonthReturn,
-        color: sector.color,
-        id: sector.categoryId,
-      })),
-    [data],
-  )
-  const allMonths = data?.sectors[0]?.monthlyReturns.map((r) => r.yearMonth) ?? []
+  const topThree = useMemo(() => [...GLOBAL_SECTORS].sort((a, b) => b.rotationScore - a.rotationScore).slice(0, 3), [])
+  const defensiveCount = GLOBAL_SECTORS.filter((item) => item.role === "defensive").length
+  const avgExpense = (GLOBAL_SECTORS.reduce((sum, item) => sum + expenseToNumber(item.expenseRatio), 0) / GLOBAL_SECTORS.length).toFixed(2)
 
   return (
     <div className="max-w-6xl space-y-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="font-display text-3xl font-bold text-text-primary">Sector Rotation</h1>
           <p className="mt-1 text-sm text-text-secondary">
-            Monthly sector performance, ranking, and follow-on signals.
+            Global ETFs for each Morningstar-style sector only.
           </p>
         </div>
+        <div className="rounded-full border border-bg-border bg-bg-card px-3 py-1 font-mono text-[11px] uppercase tracking-[0.25em] text-text-muted">
+          Morningstar sector map
+        </div>
+      </div>
 
-        <div className="flex gap-2">
-          {[6, 12, 24].map((value) => (
+      <section className="grid gap-4 md:grid-cols-3">
+        {[
+          { label: "Top rotation", value: topThree[0]?.ticker ?? "-", sub: topThree[0]?.etf ?? "No data" },
+          { label: "Avg expense", value: `${avgExpense}%`, sub: "Across global sector ETFs" },
+          { label: "Defensive buckets", value: String(defensiveCount), sub: "Healthcare, staples, utilities, REIT" },
+        ].map((card) => (
+          <div key={card.label} className="rounded-2xl border border-bg-border bg-bg-card p-5">
+            <div className="text-xs font-mono uppercase tracking-wider text-text-muted">{card.label}</div>
+            <div className="mt-2 font-display text-2xl font-bold text-text-primary">{card.value}</div>
+            <div className="mt-1 text-sm text-text-secondary">{card.sub}</div>
+          </div>
+        ))}
+      </section>
+
+      <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="text-xs font-mono uppercase tracking-wider text-text-muted">
+              Global sector ETF watchlist
+            </div>
+            <p className="text-sm text-text-secondary">
+              Global ETFs only. Each row includes a role badge, style badge, expense ratio, and a short focus note.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search sector, ticker, or ETF"
+              className="w-full rounded-lg border border-bg-border bg-bg-base px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-muted sm:w-72"
+            />
+            <select
+              value={sortKey}
+              onChange={(event) => setSortKey(event.target.value as SortKey)}
+              className="rounded-lg border border-bg-border bg-bg-base px-3 py-2 text-sm text-text-primary outline-none"
+            >
+              {Object.entries(SORT_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  Sort by {label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {(["all", "leader", "follower", "defensive"] as const).map((key) => (
             <button
-              key={value}
-              onClick={() => setMonths(value)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-mono transition-all ${
-                months === value
+              key={key}
+              onClick={() => setFilter(key)}
+              className={`rounded-full border px-3 py-1 text-xs font-mono uppercase tracking-wider transition-all ${
+                filter === key
                   ? "border-accent-green/50 bg-accent-green/10 text-accent-green"
                   : "border-bg-border text-text-secondary hover:border-accent-green/30"
               }`}
             >
-              {value}M
+              {key === "all" ? "All" : ROLE_LABELS[key]}
             </button>
           ))}
         </div>
-      </div>
 
-      {loading ? (
-        <div className="flex h-40 items-center justify-center text-text-muted">Loading sector data...</div>
-      ) : error ? (
-        <div className="rounded-2xl border border-accent-red/30 bg-accent-red/10 p-5 text-sm text-accent-red">
-          {error}
+        <div className="mt-5 overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="border-b border-bg-border text-xs uppercase tracking-wider text-text-muted">
+              <tr>
+                <th className="px-4 py-3">Sector</th>
+                <th className="px-4 py-3">ETF</th>
+                <th className="px-4 py-3">Ticker</th>
+                <th className="px-4 py-3">Expense Ratio</th>
+                <th className="px-4 py-3">Role</th>
+                <th className="px-4 py-3">Style</th>
+                <th className="px-4 py-3">Focus</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((item, index) => (
+                <tr key={item.ticker} className="border-b border-bg-border/70 last:border-0">
+                  <td className="px-4 py-4">
+                    <div className="font-medium text-text-primary">
+                      #{index + 1} {item.sector}
+                    </div>
+                    <div className="text-xs text-text-muted">Rotation score {item.rotationScore}</div>
+                  </td>
+                  <td className="px-4 py-4 text-text-secondary">{item.etf}</td>
+                  <td className="px-4 py-4 font-mono text-accent-blue">{item.ticker}</td>
+                  <td className="px-4 py-4 font-mono text-accent-green">{item.expenseRatio}</td>
+                  <td className="px-4 py-4">
+                    <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-text-muted">
+                      {ROLE_LABELS[item.role]}
+                    </span>
+                  </td>
+                  <td className="px-4 py-4">
+                    <span className={`rounded-full border px-2 py-1 font-mono text-[10px] uppercase tracking-wider ${styleBadge(item.style)}`}>
+                      {item.style}
+                    </span>
+                  </td>
+                  <td className="px-4 py-4 text-text-secondary">{item.highlight}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ) : data ? (
-        <>
-          <div className="grid gap-3 md:grid-cols-3">
-            {data.sectors.slice(0, 3).map((sector) => (
-              <button
-                key={sector.categoryId}
-                onClick={() => setSelectedSector(sector.categoryId)}
-                className={`rounded-2xl border p-5 text-left transition-all ${
-                  selectedSector === sector.categoryId
-                    ? "border-accent-green/50 bg-accent-green/10"
-                    : "border-bg-border bg-bg-card hover:border-accent-green/30"
-                }`}
-              >
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
+          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">
+            Rotation signals, sorting, and follow-on notes
+          </div>
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            This page is now a global ETF reference only. Ranking is replaced by a reusable rotation score,
+            so you can sort and compare sectors without mixing in Thai fund proxies.
+          </p>
+
+          <div className="mt-5 space-y-4">
+            {ROTATION_CYCLES.map((cycle) => (
+              <div key={cycle.lead} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+                <div className="text-sm font-semibold text-text-primary">
+                  {cycle.lead} leads -&gt; {cycle.follow}
+                </div>
+                <p className="mt-2 text-sm leading-6 text-text-secondary">{cycle.note}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-5">
+          <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Top 3 global picks</div>
+          <div className="mt-4 space-y-3">
+            {topThree.map((item, index) => (
+              <div key={item.ticker} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs uppercase tracking-widest text-text-muted">Rank #{sector.rank}</div>
-                    <div className="mt-2 font-semibold text-text-primary">
-                      {sector.icon} {sector.categoryNameEN}
-                    </div>
-                    <div className="text-xs text-text-secondary">{sector.categoryNameTH}</div>
+                    <div className="text-xs uppercase tracking-widest text-text-muted">#{index + 1}</div>
+                    <div className="mt-1 font-semibold text-text-primary">{item.sector}</div>
                   </div>
-                  <div className={`font-mono text-lg font-bold ${sector.lastMonthReturn >= 0 ? "text-accent-green" : "text-accent-red"}`}>
-                    {fmtPct(sector.lastMonthReturn)}
-                  </div>
+                  <div className="font-mono text-lg font-bold text-accent-green">{item.ticker}</div>
                 </div>
-              </button>
+                <div className="mt-2 text-sm text-text-secondary">{item.etf}</div>
+                <div className="mt-2 text-xs text-text-muted">Score {item.rotationScore} | {item.expenseRatio}</div>
+              </div>
             ))}
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-2xl border border-bg-border bg-bg-card p-5 space-y-4">
-              <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Leader / follower</div>
-              {data.correlations.map((item) => (
-                <div key={item.follower} className="flex items-center justify-between border-b border-bg-border/50 py-1.5 last:border-0">
-                  <span className="text-sm text-text-secondary">{item.follower}</span>
-                  <span className="font-mono text-xs text-accent-amber">{item.correlation}%</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
-              <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Last month ranking</div>
-              <div className="mt-4">
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart
-                    data={chartData}
-                    layout="vertical"
-                    margin={{ left: 20, right: 20 }}
-                    onClick={(e) => {
-                      const id = e?.activePayload?.[0]?.payload?.id
-                      if (id) setSelectedSector(id)
-                    }}
-                  >
-                    <XAxis type="number" tickFormatter={(value) => `${value}%`} tick={{ fill: "#8888aa", fontSize: 11 }} />
-                    <YAxis type="category" dataKey="name" width={160} tick={{ fill: "#8888aa", fontSize: 11 }} />
-                    <Tooltip
-                      formatter={(value: number) => [fmtPct(value), "Return"]}
-                      contentStyle={{ background: "#111118", border: "1px solid #1e1e2e", borderRadius: 8 }}
-                      labelStyle={{ color: "#f0f0fa" }}
-                    />
-                    <Bar dataKey="return" radius={[0, 4, 4, 0]}>
-                      {data.sectors.map((sector) => (
-                        <Cell
-                          key={sector.categoryId}
-                          fill={sector.lastMonthReturn >= 0 ? sector.color : "#ff4d6d"}
-                          opacity={selectedSector === sector.categoryId ? 1 : 0.65}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+          <div className="mt-5 rounded-2xl border border-accent-green/20 bg-accent-green/10 p-4 text-sm text-text-primary">
+            Validation is built in: the page will fail fast if a non-global or Thai fund reference is added back.
           </div>
-
-          {selected && (
-            <div className="grid gap-4 lg:grid-cols-3">
-              <div className="rounded-2xl border border-bg-border bg-bg-card p-5 space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-xl border border-bg-border bg-bg-base px-3 py-2 font-mono text-xs text-text-muted">
-                    {selected.icon}
-                  </div>
-                  <div>
-                    <div className="font-semibold text-text-primary">{selected.categoryNameEN}</div>
-                    <div className="text-xs text-text-secondary">{selected.categoryNameTH}</div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  {[
-                    { label: "Avg monthly", value: fmtPct(selected.avgReturn) },
-                    { label: "Win rate", value: `${selected.winRate.toFixed(1)}%` },
-                    { label: "Max streak", value: `${selected.maxConsecMonths} mo` },
-                    { label: "Current streak", value: `${selected.currentStreak} mo` },
-                  ].map((item) => (
-                    <div key={item.label} className="rounded-lg bg-bg-base p-3">
-                      <div className="text-xs text-text-muted">{item.label}</div>
-                      <div className="mt-1 font-mono font-semibold text-text-primary">{item.value}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
-                <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Monthly returns</div>
-                <div className="mt-4 overflow-x-auto">
-                  <table className="min-w-full text-xs">
-                    <thead>
-                      <tr>
-                        <th className="pb-2 pr-4 text-left font-mono text-text-muted">Month</th>
-                        <th className="pb-2 pr-4 text-right font-mono text-text-muted">Return</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {selected.monthlyReturns.slice(-12).map((item) => (
-                        <tr key={item.yearMonth} className="border-t border-bg-border/50">
-                          <td className="py-2 pr-4 font-mono text-text-secondary">{item.yearMonth}</td>
-                          <td className={`py-2 pr-4 text-right font-mono ${item.returnPct >= 0 ? "text-accent-green" : "text-accent-red"}`}>
-                            {fmtPct(item.returnPct)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="overflow-hidden rounded-2xl border border-bg-border bg-bg-card p-5">
-            <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Heatmap</div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="min-w-full text-xs">
-                <thead>
-                  <tr>
-                    <th className="pb-2 pr-4 text-left font-mono text-text-muted">Sector</th>
-                    {allMonths.slice(-12).map((month) => (
-                      <th key={month} className="px-1 pb-2 text-center font-mono text-text-muted">
-                        {month.slice(2)}
-                      </th>
-                    ))}
-                    <th className="pb-2 pl-2 pr-1 text-right font-mono text-text-muted">Avg</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.sectors.map((sector) => (
-                    <tr
-                      key={sector.categoryId}
-                      onClick={() => setSelectedSector(sector.categoryId)}
-                      className={`cursor-pointer border-t border-bg-border/50 transition-colors hover:bg-bg-hover ${
-                        selectedSector === sector.categoryId ? "bg-bg-hover" : ""
-                      }`}
-                    >
-                      <td className="py-1.5 pr-4 whitespace-nowrap font-medium text-text-secondary">
-                        {sector.icon} {sector.categoryNameEN}
-                      </td>
-                      {sector.monthlyReturns.slice(-12).map((item) => (
-                        <td key={item.yearMonth} className="px-1 text-center">
-                          <span
-                            className="inline-block min-w-[36px] rounded px-1 py-0.5 font-mono text-[10px]"
-                            style={{
-                              background:
-                                item.returnPct > 0
-                                  ? `rgba(0,229,160,${Math.min(Math.abs(item.returnPct) / 8, 1) * 0.35})`
-                                  : `rgba(255,77,109,${Math.min(Math.abs(item.returnPct) / 8, 1) * 0.35})`,
-                              color: item.returnPct > 2 ? "#00e5a0" : item.returnPct < -2 ? "#ff4d6d" : "#8888aa",
-                            }}
-                          >
-                            {item.returnPct.toFixed(1)}
-                          </span>
-                        </td>
-                      ))}
-                      <td className={`px-2 text-right font-mono font-semibold ${sector.avgReturn >= 0 ? "text-accent-green" : "text-accent-red"}`}>
-                        {fmtPct(sector.avgReturn)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
-      ) : null}
+        </div>
+      </section>
     </div>
   )
 }
