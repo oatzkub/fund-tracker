@@ -5,7 +5,7 @@ import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YA
 import { calculateTrailingStop, TRACKED_COINS, type CoinId, type CoinPrice, type OHLCData } from "@/lib/coingecko"
 import { fmtPct, fmtUSD } from "@/lib/utils"
 
-const COINS = Object.values(TRACKED_COINS)
+const COINS: Array<(typeof TRACKED_COINS)[CoinId]> = Object.values(TRACKED_COINS)
 
 interface PriceHistoryResponse {
   ohlc: OHLCData[]
