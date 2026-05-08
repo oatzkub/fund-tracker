@@ -120,7 +120,7 @@ export function calculateTrailingStop(
   const stopPercents = [5, 10, 15] as const
   const trailingStops = stopPercents.map(percent => {
     const stopPrice = localHigh * (1 - percent / 100)
-    const distancePercent = ((currentPrice - stopPrice) / stopPrice) * 100
+    const distancePercent = currentPrice > 0 ? ((currentPrice - stopPrice) / currentPrice) * 100 : 0
     return {
       percent,
       stopPrice,
@@ -134,7 +134,7 @@ export function calculateTrailingStop(
     symbol: coin.symbol,
     currentPrice,
     localHigh,
-    localHighDate: new Date(localHighTime * 1000).toLocaleDateString("th-TH"),
+    localHighDate: new Date(localHighTime * 1000).toLocaleDateString("en-US"),
     trailingStops,
     daysFromHigh,
     drawdownFromHigh

@@ -62,7 +62,8 @@ function calcStats(returns: { yearMonth: string; returnPct: number }[]) {
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
-  const months = Math.min(parseInt(searchParams.get("months") || "24"), 36)
+  const requestedMonths = Number.parseInt(searchParams.get("months") || "24", 10)
+  const months = Number.isFinite(requestedMonths) ? Math.min(Math.max(requestedMonths, 1), 36) : 24
 
   // Main sectors to display (top 8 most used)
   const mainSectors: MorningstarCategory[] = [

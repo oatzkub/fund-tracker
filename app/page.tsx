@@ -1,173 +1,181 @@
 import Link from "next/link"
-import { fmtPct } from "@/lib/utils"
+import { GLOBAL_SECTORS, ROTATION_CYCLES, TRAILING_STOP_LEVELS } from "@/lib/dashboard-data"
 
-async function getDashboardData() {
-  try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
-    const [fundsRes, cryptoRes] = await Promise.allSettled([
-      fetch(`${baseUrl}/api/funds?months=3`, { next: { revalidate: 3600 } }),
-      fetch(`${baseUrl}/api/crypto/prices`, { next: { revalidate: 60 } }),
-    ])
-
-    const funds = fundsRes.status === "fulfilled" && fundsRes.value.ok
-      ? await fundsRes.value.json() : null
-    const crypto = cryptoRes.status === "fulfilled" && cryptoRes.value.ok
-      ? await cryptoRes.value.json() : []
-
-    return { funds, crypto }
-  } catch {
-    return { funds: null, crypto: [] }
-  }
-}
-
-const COIN_COLORS: Record<string, string> = {
-  bitcoin: "#f7931a", ethereum: "#627eea",
-  solana: "#9945ff", binancecoin: "#f0b90b"
-}
-
-export default async function DashboardPage() {
-  const { funds, crypto } = await getDashboardData()
-  const topSector = funds?.sectors?.[0]
-  const secondSector = funds?.sectors?.[1]
-
+export default function DashboardPage() {
   return (
-    <div className="space-y-6 max-w-6xl">
-      {/* Header */}
-      <div>
-        <h1 className="font-display text-3xl font-bold text-text-primary">
-          Dashboard
-        </h1>
-        <p className="text-text-secondary text-sm mt-1">
-          Sector rotation overview + crypto trailing stop alerts
-        </p>
-      </div>
+    <div className="max-w-7xl space-y-8">
+      <section className="relative overflow-hidden rounded-3xl border border-bg-border bg-gradient-to-br from-bg-card via-bg-card to-bg-base p-8 md:p-10">
+        <div className="absolute inset-0 bg-grid-pattern opacity-40" />
+        <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-accent-blue/10 blur-3xl" />
+        <div className="absolute -left-10 bottom-0 h-40 w-40 rounded-full bg-accent-green/10 blur-3xl" />
 
-      {/* Top Alert Banner */}
-      {topSector && (
-        <div className="rounded-xl border border-accent-green/30 bg-accent-green/5 p-4 flex items-center gap-4">
-          <div className="flex-shrink-0 w-2 h-2 rounded-full bg-accent-green relative">
-            <div className="absolute inset-0 rounded-full bg-accent-green ping-slow" />
+        <div className="relative space-y-6">
+          <div className="inline-flex rounded-full border border-bg-border bg-bg-base/80 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.25em] text-text-muted">
+            Global sector funds + rotation logic
           </div>
-          <div>
-            <div className="text-sm font-semibold text-accent-green">
-              {topSector.icon} Sector นำโด่ง: {topSector.categoryNameTH} ({topSector.categoryNameEN})
+
+          <div className="max-w-3xl space-y-4">
+            <h1 className="font-display text-4xl font-bold leading-tight text-text-primary md:text-5xl">
+              Global Sector Index Funds
+              <span className="block text-accent-green">Non-Thai ETF watchlist</span>
+            </h1>
+            <p className="text-sm leading-7 text-text-secondary md:text-base">
+              This dashboard collects top global sector ETFs, sector rotation logic, and crypto trailing stop rules
+              in one place. It is designed as a practical reference for research and portfolio timing.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+              <div className="text-xs uppercase tracking-widest text-text-muted">Universe</div>
+              <div className="mt-2 font-display text-2xl font-bold text-text-primary">11 Sectors</div>
             </div>
-            <div className="text-xs text-text-secondary mt-0.5">
-              เดือนล่าสุด: {fmtPct(topSector.lastMonthReturn)} •
-              Streak: {topSector.currentStreak} เดือนติด •
-              Win rate: {topSector.winRate}%
+            <div className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+              <div className="text-xs uppercase tracking-widest text-text-muted">Use case</div>
+              <div className="mt-2 font-display text-2xl font-bold text-text-primary">Rotation + DCA</div>
+            </div>
+            <div className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+              <div className="text-xs uppercase tracking-widest text-text-muted">Crypto</div>
+              <div className="mt-2 font-display text-2xl font-bold text-text-primary">Trailing Stop</div>
             </div>
           </div>
-          <Link href="/sectors" className="ml-auto text-xs text-accent-green hover:underline">
-            ดูทั้งหมด →
-          </Link>
         </div>
-      )}
+      </section>
 
-      {/* Grid: Sector + Crypto */}
-      <div className="grid grid-cols-2 gap-4">
-        {/* Top 2 Sectors */}
-        <div className="space-y-3">
-          <h2 className="text-xs font-semibold text-text-muted uppercase tracking-widest font-mono">
-            Top Sectors (เดือนนี้)
-          </h2>
-          {[topSector, secondSector].filter(Boolean).map((s, i) => s && (
-            <Link key={s.categoryId} href="/sectors"
-              className="block bg-bg-card border border-bg-border rounded-xl p-4 hover:border-accent-green/40 transition-all">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="text-2xl">{s.icon}</div>
-                  <div>
-                    <div className="font-semibold text-text-primary text-sm">
-                      #{i + 1} {s.categoryNameTH}
-                    </div>
-                    <div className="text-xs text-text-secondary">{s.categoryNameEN}</div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className={`text-lg font-mono font-bold ${s.lastMonthReturn >= 0 ? "text-accent-green" : "text-accent-red"}`}>
-                    {fmtPct(s.lastMonthReturn)}
-                  </div>
-                  <div className="text-xs text-text-secondary">{s.currentStreak}m streak</div>
-                </div>
-              </div>
+      <section className="space-y-4">
+        <div>
+          <h2 className="font-display text-2xl font-bold text-text-primary">Global Sector ETFs</h2>
+          <p className="mt-1 text-sm text-text-secondary">
+            Recommended global ETFs for each Morningstar-style sector
+          </p>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-bg-border bg-bg-card">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-left text-sm">
+              <thead className="border-b border-bg-border text-xs uppercase tracking-wider text-text-muted">
+                <tr>
+                  <th className="px-4 py-3">Sector</th>
+                  <th className="px-4 py-3">ETF</th>
+                  <th className="px-4 py-3">Ticker</th>
+                  <th className="px-4 py-3">Expense Ratio</th>
+                  <th className="px-4 py-3">Key point</th>
+                </tr>
+              </thead>
+              <tbody>
+                {GLOBAL_SECTORS.map((item) => (
+                  <tr key={item.ticker} className="border-b border-bg-border/70 last:border-0">
+                    <td className="px-4 py-4 font-medium text-text-primary">{item.sector}</td>
+                    <td className="px-4 py-4 text-text-secondary">{item.etf}</td>
+                    <td className="px-4 py-4 font-mono text-accent-blue">{item.ticker}</td>
+                    <td className="px-4 py-4 font-mono text-accent-green">{item.expenseRatio}</td>
+                    <td className="px-4 py-4 text-text-secondary">{item.highlight}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-6 lg:col-span-2">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-text-primary">Sector Rotation Logic</h2>
+              <p className="mt-1 text-sm text-text-secondary">
+                Common leader-follower patterns in the global market cycle
+              </p>
+            </div>
+            <Link href="/sectors" className="text-xs font-mono text-accent-green hover:underline">
+              Open sector dashboard
             </Link>
-          ))}
+          </div>
 
-          {/* Follower Sectors */}
-          {funds?.correlations?.length > 0 && (
-            <div className="bg-bg-card border border-bg-border rounded-xl p-4">
-              <div className="text-xs text-text-muted mb-3 font-mono uppercase tracking-wider">
-                Sectors ที่มักตามมา
-              </div>
-              {funds.correlations.map((c: { follower: string; correlation: number }) => (
-                <div key={c.follower} className="flex justify-between items-center py-1.5">
-                  <span className="text-sm text-text-secondary">{c.follower}</span>
-                  <span className="text-xs font-mono text-accent-amber">
-                    {c.correlation}% likely
-                  </span>
+          <div className="mt-6 space-y-4">
+            {ROTATION_CYCLES.map((cycle) => (
+              <div key={cycle.lead} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+                <div className="text-sm font-semibold text-text-primary">
+                  {cycle.lead} leads -&gt; {cycle.follow}
                 </div>
-              ))}
-            </div>
-          )}
+                <p className="mt-2 text-sm leading-6 text-text-secondary">{cycle.note}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Crypto Trailing Stop Summary */}
-        <div className="space-y-3">
-          <h2 className="text-xs font-semibold text-text-muted uppercase tracking-widest font-mono">
-            Crypto Trailing Stop
-          </h2>
-          {crypto.length > 0 ? crypto.map((coin: {
-            id: string; symbol: string; name: string;
-            current_price: number; price_change_percentage_24h: number
-          }) => (
-            <Link key={coin.id} href="/crypto"
-              className="block bg-bg-card border border-bg-border rounded-xl p-4 hover:border-accent-blue/40 transition-all">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full" style={{ background: COIN_COLORS[coin.id] ?? "#888" }} />
-                  <span className="font-mono font-semibold text-sm">{coin.symbol.toUpperCase()}</span>
-                  <span className="text-xs text-text-secondary">{coin.name}</span>
-                </div>
-                <div className="text-right">
-                  <div className="font-mono text-sm text-text-primary">
-                    ${coin.current_price.toLocaleString("en-US", { maximumFractionDigits: 0 })}
-                  </div>
-                  <div className={`text-xs font-mono ${coin.price_change_percentage_24h >= 0 ? "text-accent-green" : "text-accent-red"}`}>
-                    {fmtPct(coin.price_change_percentage_24h)} 24h
-                  </div>
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-6">
+          <h2 className="font-display text-2xl font-bold text-text-primary">DCA vs Momentum</h2>
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            DCA is more stable for the long run. Momentum can outperform when sector rotation is strong, but it also
+            accepts shorter and deeper drawdowns when the cycle turns faster than expected.
+          </p>
+          <div className="mt-5 rounded-2xl border border-accent-amber/25 bg-accent-amber/10 p-4">
+            <div className="text-xs uppercase tracking-widest text-accent-amber">Takeaway</div>
+            <div className="mt-2 text-sm leading-6 text-text-primary">
+              Use DCA when you want simplicity. Use momentum when you want to actively follow the rotation.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-6">
+          <h2 className="font-display text-2xl font-bold text-text-primary">Trailing Stop 5/10/15%</h2>
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
+            Use the local high and a trailing percentage to define a dynamic stop price.
+          </p>
+          <div className="mt-4 rounded-2xl border border-bg-border bg-bg-base p-4 font-mono text-sm text-text-primary">
+            StopPrice = LocalHigh * (1 - TrailingPercentage / 100)
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {TRAILING_STOP_LEVELS.map((level) => (
+              <div key={level} className="rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+                <div className="text-xs uppercase tracking-widest text-text-muted">{level}% stop</div>
+                <div className="mt-2 text-sm text-text-secondary">
+                  Raise the stop as the high improves, then exit when price falls through the threshold.
                 </div>
               </div>
-            </Link>
-          )) : (
-            <div className="bg-bg-card border border-bg-border rounded-xl p-4 text-center text-text-muted text-sm">
-              Loading crypto data...
-            </div>
-          )}
-          <Link href="/crypto"
-            className="block text-center text-xs text-accent-blue hover:underline py-2">
-            ดู Trailing Stop →
-          </Link>
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Quick Nav Cards */}
-      <div className="grid grid-cols-3 gap-4 pt-4">
-        {[
-          { href: "/sectors",  label: "Sector Rotation",  desc: "วัดทุกเดือน ว่า sector ไหนนำ", icon: "◍", color: "accent-green" },
-          { href: "/backtest", label: "DCA Backtest",      desc: "จำลองกำไรถ้า DCA ตาม sector",  icon: "◎", color: "accent-amber" },
-          { href: "/crypto",   label: "Trailing Stop",     desc: "BTC ETH SOL BNB 5/10/15%",    icon: "◉", color: "accent-blue" },
-        ].map(card => (
-          <Link key={card.href} href={card.href}
-            className="bg-bg-card border border-bg-border rounded-xl p-5 hover:bg-bg-hover transition-all group">
-            <div className={`text-2xl mb-3 group-hover:text-${card.color} transition-colors`}>
-              {card.icon}
-            </div>
-            <div className="font-semibold text-text-primary text-sm">{card.label}</div>
-            <div className="text-xs text-text-secondary mt-1">{card.desc}</div>
-          </Link>
-        ))}
-      </div>
+        <div className="rounded-2xl border border-bg-border bg-bg-card p-6">
+          <h2 className="font-display text-2xl font-bold text-text-primary">Web Flow</h2>
+          <div className="mt-5 space-y-4">
+            {[
+              "Fetch: pull BTC, ETH, SOL, and BNB prices from the Binance public API.",
+              "Compare: if current price sets a new local high, update the local high immediately.",
+              "Trigger: if current price falls below stop price, mark the position as SELL / EXIT.",
+            ].map((step, index) => (
+              <div key={step} className="flex gap-4 rounded-2xl border border-bg-border bg-bg-base/70 p-4">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-accent-blue/30 bg-accent-blue/10 font-mono text-xs text-accent-blue">
+                  {index + 1}
+                </div>
+                <div className="text-sm leading-6 text-text-secondary">{step}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-3">
+        <Link href="/sectors" className="rounded-2xl border border-bg-border bg-bg-card p-5 transition-colors hover:border-accent-green/40 hover:bg-bg-hover">
+          <div className="text-xs uppercase tracking-widest text-text-muted">01</div>
+          <div className="mt-2 font-semibold text-text-primary">Sector Rotation</div>
+          <p className="mt-1 text-sm text-text-secondary">Review monthly sector performance and ranking.</p>
+        </Link>
+        <Link href="/backtest" className="rounded-2xl border border-bg-border bg-bg-card p-5 transition-colors hover:border-accent-amber/40 hover:bg-bg-hover">
+          <div className="text-xs uppercase tracking-widest text-text-muted">02</div>
+          <div className="mt-2 font-semibold text-text-primary">DCA Backtest</div>
+          <p className="mt-1 text-sm text-text-secondary">Simulate DCA and sector rotation outcomes.</p>
+        </Link>
+        <Link href="/crypto" className="rounded-2xl border border-bg-border bg-bg-card p-5 transition-colors hover:border-accent-blue/40 hover:bg-bg-hover">
+          <div className="text-xs uppercase tracking-widest text-text-muted">03</div>
+          <div className="mt-2 font-semibold text-text-primary">Trailing Stop</div>
+          <p className="mt-1 text-sm text-text-secondary">Track BTC, ETH, SOL, and BNB stop levels.</p>
+        </Link>
+      </section>
     </div>
   )
 }
