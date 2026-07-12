@@ -168,7 +168,7 @@ export const SECTOR_SHORT_NAMES: Record<string, string> = {
 // Reference 52-week high + approximate current price for each global sector ETF
 // Used as fallback when Yahoo Finance is unavailable
 export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string; currentPrice: number }> = {
-  VGT:  { ath: 126.00, athDate: "2025-03", currentPrice: 118.00 },
+  VGT:  { ath: 126.00, athDate: "2026-06", currentPrice: 118.00 },
   IXG:  { ath: 130.29, athDate: "2025-07", currentPrice: 129.00 },
   RXI:  { ath: 213.77, athDate: "2025-07", currentPrice: 196.00 },
   IXP:  { ath: 126.92, athDate: "2025-07", currentPrice: 118.00 },
@@ -179,7 +179,7 @@ export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string
   IXJ:  { ath: 102.20, athDate: "2025-07", currentPrice: 99.00 },
   JXI:  { ath: 90.09,  athDate: "2025-07", currentPrice: 85.00 },
   REET: { ath: 28.27,  athDate: "2025-07", currentPrice: 27.80 },
-  GLD:  { ath: 510.00, athDate: "2025-03", currentPrice: 377.00 },
+  GLD:  { ath: 510.00, athDate: "2026-03", currentPrice: 377.00 },
 }
 
 export const FIB_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786] as const
