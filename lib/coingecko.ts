@@ -22,6 +22,9 @@ export interface CoinPrice {
   high_24h: number
   low_24h: number
   market_cap: number
+  ath: number
+  ath_date: string
+  ath_change_percentage: number
   last_updated: string
 }
 
