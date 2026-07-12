@@ -97,27 +97,18 @@ async function fetchCryptoSparkline(id: string): Promise<SparklinePoint[]> {
 async function fetchYahooEtf(ticker: string) {
   const [dailyData, historyData] = await Promise.all([
     safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y`),
-    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=max&events=split`)
+    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=max`)
   ])
 
   const dailyResult = dailyData?.chart?.result?.[0]
   const historyResult = historyData?.chart?.result?.[0]
   if (!dailyResult?.meta?.regularMarketPrice) return null
 
-  // Calculate split-adjusted ATH from monthly history
+  // Calculate ATH from monthly history using close prices only (Yahoo Finance closes are pre-split adjusted)
   const timestamps: number[] = historyResult?.timestamp ?? []
   const indicators = historyResult?.indicators ?? {}
   const quote = indicators.quote?.[0] ?? {}
   const closes: (number | null)[] = quote.close ?? []
-  const highs: (number | null)[] = quote.high ?? []
-
-  // Parse splits
-  const events = historyResult?.events ?? {}
-  const splitsData = events.splits ?? {}
-  const splits = Object.values(splitsData).map((s: any) => ({
-    date: s.date,
-    factor: Number(s.numerator) / Number(s.denominator)
-  })).sort((a: any, b: any) => b.date - a.date)
 
   let athVal = 0
   let athTime = 0
@@ -125,21 +116,8 @@ async function fetchYahooEtf(ticker: string) {
   for (let i = 0; i < timestamps.length; i++) {
     const t = timestamps[i]
     const c = closes[i] ?? 0
-    const h = highs[i] ?? 0
-    const rawPrice = Math.max(c, h)
-    if (rawPrice <= 0) continue
-
-    // Apply split adjustment
-    let adjFactor = 1.0
-    for (const s of splits) {
-      if (t < s.date) {
-        adjFactor *= s.factor
-      }
-    }
-
-    const adjPrice = rawPrice / adjFactor
-    if (adjPrice > athVal) {
-      athVal = adjPrice
+    if (c > athVal) {
+      athVal = c
       athTime = t
     }
   }
@@ -151,7 +129,7 @@ async function fetchYahooEtf(ticker: string) {
   // Ensure current 52W High from daily data is also counted if it exceeds monthly ATH
   const fiftyTwoWeekHigh = dailyResult.meta.fiftyTwoWeekHigh ?? dailyResult.meta.regularMarketPrice ?? 0
   const finalAth = Math.max(athVal, fiftyTwoWeekHigh)
-  const finalAthDate = athDate !== "N/A" ? athDate : "Last 52w"
+  const finalAthDate = finalAth === fiftyTwoWeekHigh ? "Last 52w" : athDate
 
   return {
     currentPrice: dailyResult.meta.regularMarketPrice,
