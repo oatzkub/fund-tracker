@@ -135,6 +135,94 @@ export const TRAILING_STOP_LEVELS = [5, 10, 15] as const
 
 export { estimateLeadMonths, estimateCountdownMonths, progressPercent } from "./rotation-logic.js"
 
+export const SECTOR_ICONS: Record<string, string> = {
+  VGT:  "💻",
+  IXG:  "🏦",
+  RXI:  "🛍️",
+  IXP:  "📡",
+  EXI:  "🏭",
+  IXC:  "⚡",
+  KXI:  "🛡️",
+  PICK: "⛏️",
+  IXJ:  "🏥",
+  JXI:  "💡",
+  REET: "🏘️",
+  GLD:  "🥇",
+}
+
+export const SECTOR_SHORT_NAMES: Record<string, string> = {
+  VGT: "Tech",
+  IXG: "Financial",
+  RXI: "Consumer Cyclical",
+  IXP: "Comm. Services",
+  EXI: "Industrials",
+  IXC: "Energy",
+  KXI: "Consumer Defensive",
+  PICK: "Basic Materials",
+  IXJ: "Healthcare",
+  JXI: "Utilities",
+  REET: "Real Estate",
+  GLD: "Gold",
+}
+
+// Reference 52-week high + approximate current price for each global sector ETF
+// Used as fallback when Yahoo Finance is unavailable
+export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string; currentPrice: number }> = {
+  VGT:  { ath: 126.00, athDate: "2025-03", currentPrice: 118.00 },
+  IXG:  { ath: 130.29, athDate: "2025-07", currentPrice: 129.00 },
+  RXI:  { ath: 213.77, athDate: "2025-07", currentPrice: 196.00 },
+  IXP:  { ath: 126.92, athDate: "2025-07", currentPrice: 118.00 },
+  EXI:  { ath: 203.20, athDate: "2025-07", currentPrice: 198.00 },
+  IXC:  { ath: 59.18,  athDate: "2025-07", currentPrice: 51.00 },
+  KXI:  { ath: 73.65,  athDate: "2025-07", currentPrice: 68.00 },
+  PICK: { ath: 69.02,  athDate: "2025-07", currentPrice: 57.00 },
+  IXJ:  { ath: 102.20, athDate: "2025-07", currentPrice: 99.00 },
+  JXI:  { ath: 90.09,  athDate: "2025-07", currentPrice: 85.00 },
+  REET: { ath: 28.27,  athDate: "2025-07", currentPrice: 27.80 },
+  GLD:  { ath: 510.00, athDate: "2025-03", currentPrice: 377.00 },
+}
+
+export const FIB_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786] as const
+
+export const FIB_LABELS: Record<number, string> = {
+  0.236: "23.6%",
+  0.382: "38.2%",
+  0.5: "50%",
+  0.618: "61.8%",
+  0.786: "78.6%",
+}
+
+export function calcDrawdownPct(current: number, ath: number): number {
+  return ((ath - current) / ath) * 100
+}
+
+export interface FibZone {
+  index: number
+  level: number
+  label: string
+}
+
+export function getFibZone(drawdownPct: number): FibZone {
+  if (drawdownPct <= 23.6) return { index: 0, level: 0.236, label: "Above 23.6%" }
+  if (drawdownPct <= 38.2) return { index: 1, level: 0.382, label: "23.6–38.2%" }
+  if (drawdownPct <= 50)   return { index: 2, level: 0.5, label: "38.2–50%" }
+  if (drawdownPct <= 61.8) return { index: 3, level: 0.618, label: "50–61.8%" }
+  if (drawdownPct <= 78.6) return { index: 4, level: 0.786, label: "61.8–78.6%" }
+  return { index: 5, level: 1, label: "Below 78.6%" }
+}
+
+export function getFibPrices(ath: number): { level: number; price: number }[] {
+  return FIB_LEVELS.map(f => ({ level: f, price: +(ath * (1 - f)).toFixed(2) }))
+}
+
+export function getDrawdownStyle(drawdownPct: number): { text: string; bg: string; bar: string } {
+  if (drawdownPct <= 23.6) return { text: "text-accent-green", bg: "bg-accent-green/10", bar: "bg-accent-green" }
+  if (drawdownPct <= 38.2) return { text: "text-accent-amber", bg: "bg-accent-amber/10", bar: "bg-accent-amber" }
+  if (drawdownPct <= 50)   return { text: "text-accent-blue",  bg: "bg-accent-blue/10",  bar: "bg-accent-blue" }
+  if (drawdownPct <= 61.8) return { text: "text-accent-purple",bg: "bg-accent-purple/10",bar: "bg-accent-purple" }
+  return { text: "text-accent-red",    bg: "bg-accent-red/10",   bar: "bg-accent-red" }
+}
+
 const ROLE_SET = new Set<SectorRole>(["leader", "follower", "defensive"])
 
 export function validateGlobalSectors(sectors: readonly GlobalSectorItem[] = GLOBAL_SECTORS) {
