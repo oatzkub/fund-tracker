@@ -154,16 +154,20 @@ export async function GET() {
     const drawdownPct = calcDrawdownPct(currentPrice, high)
     const sparkline = yahoo?.sparkline ?? []
 
+    const isNewAth = !!(yahoo && ref && yahoo.high >= ref.ath)
+    const highLabel = isNewAth ? "ATH" : (yahoo ? "52W High" : "Ref ATH")
+    const refAth = isNewAth ? null : (ref?.ath ?? null)
+
     return {
       ticker,
       name: SECTOR_SHORT_NAMES[ticker] ?? ticker,
       icon: SECTOR_ICONS[ticker] ?? "📊",
       currentPrice,
       referenceHigh: high,
-      highLabel: yahoo ? "52W High" : "Ref ATH",
-      refAth: ref?.ath ?? null,
-      refAthDate: ref?.athDate ?? null,
-      athDate: yahoo ? "Last 52w" : (ref?.athDate ?? "N/A"),
+      highLabel,
+      refAth,
+      refAthDate: isNewAth ? null : (ref?.athDate ?? null),
+      athDate: (yahoo && !isNewAth) ? "Last 52w" : (isNewAth ? "New ATH" : (ref?.athDate ?? "N/A")),
       drawdownPct: +drawdownPct.toFixed(2),
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(high),
