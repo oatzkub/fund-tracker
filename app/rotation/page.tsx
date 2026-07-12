@@ -60,7 +60,7 @@ const STAGES = [
     border: "border-accent-red",
     bg: "bg-accent-red/5",
     text: "text-accent-red",
-    tickers: ["REET", "GLD"],
+    tickers: ["REET", "GLDM"],
     desc: "Real Estate & Gold act as safe havens",
   },
 ]

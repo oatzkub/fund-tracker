@@ -147,7 +147,7 @@ export const SECTOR_ICONS: Record<string, string> = {
   IXJ:  "🏥",
   JXI:  "💡",
   REET: "🏘️",
-  GLD:  "🥇",
+  GLDM: "🥇",
 }
 
 export const SECTOR_SHORT_NAMES: Record<string, string> = {
@@ -162,7 +162,7 @@ export const SECTOR_SHORT_NAMES: Record<string, string> = {
   IXJ: "Healthcare",
   JXI: "Utilities",
   REET: "Real Estate",
-  GLD: "Gold",
+  GLDM: "Gold",
 }
 
 // Reference 52-week high + approximate current price for each global sector ETF
@@ -179,7 +179,7 @@ export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string
   IXJ:  { ath: 102.20, athDate: "2025-07", currentPrice: 99.00 },
   JXI:  { ath: 90.09,  athDate: "2025-07", currentPrice: 85.00 },
   REET: { ath: 28.27,  athDate: "2025-07", currentPrice: 27.80 },
-  GLD:  { ath: 510.00, athDate: "2026-03", currentPrice: 377.00 },
+  GLDM: { ath: 109.74, athDate: "2026-02", currentPrice: 81.29 },
 }
 
 export const ETF_AUM_WEIGHTS: Record<string, number> = {
@@ -194,7 +194,7 @@ export const ETF_AUM_WEIGHTS: Record<string, number> = {
   IXJ:  4.16,
   JXI:  0.325,
   REET: 1.50,
-  GLD:  133.48,
+  GLDM: 8.50,
 }
 
 export const FIB_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786] as const

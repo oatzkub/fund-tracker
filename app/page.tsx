@@ -260,7 +260,7 @@ export default function ATHDashboard() {
     const eth = data.cryptos.find((c) => c.symbol === "ETH")
     const sol = data.cryptos.find((c) => c.symbol === "SOL")
     const bnb = data.cryptos.find((c) => c.symbol === "BNB")
-    const gld = data.sectors.find((s) => s.ticker === "GLD")
+    const gld = data.sectors.find((s) => s.ticker === "GLDM")
 
     const list = []
     if (btc) list.push({ ...btc, keyId: btc.id, tickerVal: btc.symbol })
@@ -270,7 +270,7 @@ export default function ATHDashboard() {
     if (gld) list.push({ ...gld, keyId: gld.ticker, tickerVal: gld.ticker })
     return list
   }, [data])
-  const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLD") ?? [], [data])
+  const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLDM") ?? [], [data])
 
   const sortedCoreAssets = useMemo(() => {
     const list = [...coreAssets]
