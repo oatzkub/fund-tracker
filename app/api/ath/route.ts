@@ -13,7 +13,7 @@ const COIN_ICONS: Record<string, string> = {
   binancecoin: "⬡",
 }
 
-const ETF_TICKERS = ["VGT", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM"]
+const ETF_TICKERS = ["IXN", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM"]
 
 interface SparklinePoint {
   t: number

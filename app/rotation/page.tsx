@@ -30,7 +30,7 @@ const STAGES = [
     border: "border-accent-green",
     bg: "bg-accent-green/5",
     text: "text-accent-green",
-    tickers: ["VGT", "RXI", "IXP"],
+    tickers: ["IXN", "RXI", "IXP"],
     desc: "Tech, Consumer Cyclical & Communication lead the rebound",
   },
   {

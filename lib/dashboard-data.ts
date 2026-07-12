@@ -14,10 +14,10 @@ export interface GlobalSectorItem {
 export const GLOBAL_SECTORS: readonly GlobalSectorItem[] = [
   {
     sector: "Tech",
-    etf: "Vanguard Information Tech",
-    ticker: "VGT",
-    expenseRatio: "0.10%",
-    highlight: "Apple, Microsoft, NVIDIA. Fastest growth exposure.",
+    etf: "iShares Global Tech",
+    ticker: "IXN",
+    expenseRatio: "0.39%",
+    highlight: "Apple, Microsoft, NVIDIA, TSMC, ASML. Global tech leaders.",
     role: "leader",
     style: "growth",
   },
@@ -136,7 +136,7 @@ export const TRAILING_STOP_LEVELS = [5, 10, 15] as const
 export { estimateLeadMonths, estimateCountdownMonths, progressPercent } from "./rotation-logic"
 
 export const SECTOR_ICONS: Record<string, string> = {
-  VGT:  "💻",
+  IXN:  "💻",
   IXG:  "🏦",
   RXI:  "🛍️",
   IXP:  "📡",
@@ -151,7 +151,7 @@ export const SECTOR_ICONS: Record<string, string> = {
 }
 
 export const SECTOR_SHORT_NAMES: Record<string, string> = {
-  VGT: "Tech",
+  IXN: "Tech",
   IXG: "Financial",
   RXI: "Consumer Cyclical",
   IXP: "Comm. Services",
@@ -168,7 +168,7 @@ export const SECTOR_SHORT_NAMES: Record<string, string> = {
 // Reference 52-week high + approximate current price for each global sector ETF
 // Used as fallback when Yahoo Finance is unavailable
 export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string; currentPrice: number }> = {
-  VGT:  { ath: 126.00, athDate: "2026-06", currentPrice: 118.00 },
+  IXN:  { ath: 149.83, athDate: "2026-06", currentPrice: 140.73 },
   IXG:  { ath: 130.29, athDate: "2025-07", currentPrice: 129.00 },
   RXI:  { ath: 213.77, athDate: "2025-07", currentPrice: 196.00 },
   IXP:  { ath: 126.92, athDate: "2025-07", currentPrice: 118.00 },
@@ -183,7 +183,7 @@ export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string
 }
 
 export const ETF_AUM_WEIGHTS: Record<string, number> = {
-  VGT:  169.2,
+  IXN:  9.13,
   IXG:  0.608,
   RXI:  0.255,
   IXP:  0.599,
