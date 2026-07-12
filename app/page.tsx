@@ -239,9 +239,9 @@ export default function ATHDashboard() {
     const list = []
     if (btc) list.push({ ...btc, keyId: btc.id, tickerVal: btc.symbol })
     if (eth) list.push({ ...eth, keyId: eth.id, tickerVal: eth.symbol })
+    if (bnb) list.push({ ...bnb, keyId: bnb.id, tickerVal: bnb.symbol })
     if (sol) list.push({ ...sol, keyId: sol.id, tickerVal: sol.symbol })
     if (gld) list.push({ ...gld, keyId: gld.ticker, tickerVal: gld.ticker })
-    if (bnb) list.push({ ...bnb, keyId: bnb.id, tickerVal: bnb.symbol })
     return list
   }, [data])
   const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLD") ?? [], [data])
