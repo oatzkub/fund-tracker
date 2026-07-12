@@ -199,10 +199,37 @@ function StatCard({ label, value, className = "" }: { label: string; value: stri
   )
 }
 
+function SortControls({ value, onChange }: { value: "default" | "drawdown" | "name"; onChange: (val: "default" | "drawdown" | "name") => void }) {
+  return (
+    <div className="flex items-center gap-1 rounded-lg bg-bg-base p-0.5 border border-bg-border text-[11px] font-mono">
+      <button
+        onClick={() => onChange("default")}
+        className={`rounded-md px-2 py-0.5 transition-all ${value === "default" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+      >
+        Default
+      </button>
+      <button
+        onClick={() => onChange("drawdown")}
+        className={`rounded-md px-2 py-0.5 transition-all ${value === "drawdown" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+      >
+        Drawdown
+      </button>
+      <button
+        onClick={() => onChange("name")}
+        className={`rounded-md px-2 py-0.5 transition-all ${value === "name" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+      >
+        Name
+      </button>
+    </div>
+  )
+}
+
 export default function ATHDashboard() {
   const [data, setData] = useState<ATHResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [cryptoSort, setCryptoSort] = useState<"default" | "drawdown" | "name">("default")
+  const [etfSort, setEtfSort] = useState<"default" | "drawdown" | "name">("default")
 
   useEffect(() => {
     let alive = true
@@ -244,6 +271,28 @@ export default function ATHDashboard() {
     return list
   }, [data])
   const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLD") ?? [], [data])
+
+  const sortedCoreAssets = useMemo(() => {
+    const list = [...coreAssets]
+    if (cryptoSort === "drawdown") {
+      return list.sort((a, b) => b.drawdownPct - a.drawdownPct)
+    }
+    if (cryptoSort === "name") {
+      return list.sort((a, b) => a.tickerVal.localeCompare(b.tickerVal))
+    }
+    return list
+  }, [coreAssets, cryptoSort])
+
+  const sortedEtfs = useMemo(() => {
+    const list = [...etfs]
+    if (etfSort === "drawdown") {
+      return list.sort((a, b) => b.drawdownPct - a.drawdownPct)
+    }
+    if (etfSort === "name") {
+      return list.sort((a, b) => a.ticker.localeCompare(b.ticker))
+    }
+    return list
+  }, [etfs, etfSort])
 
   if (loading) {
     return (
@@ -326,14 +375,17 @@ export default function ATHDashboard() {
       </section>
 
       {/* ─── Crypto & Gold ─── */}
-      {coreAssets.length > 0 && (
+      {sortedCoreAssets.length > 0 && (
         <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold text-text-primary">Crypto & Gold</h2>
-            <span className="rounded bg-accent-green/10 px-1.5 py-0.5 font-mono text-xs text-accent-green">Live</span>
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-lg font-bold text-text-primary">Crypto & Gold</h2>
+              <span className="rounded bg-accent-green/10 px-1.5 py-0.5 font-mono text-xs text-accent-green">Live</span>
+            </div>
+            <SortControls value={cryptoSort} onChange={setCryptoSort} />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            {coreAssets.map((c) => (
+            {sortedCoreAssets.map((c) => (
               <AssetCard key={c.keyId} icon={c.icon} name={c.name} ticker={c.tickerVal}
                 currentPrice={c.currentPrice} referenceHigh={c.referenceHigh} highLabel={c.highLabel}
                 refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
@@ -345,14 +397,17 @@ export default function ATHDashboard() {
 
       {/* ─── Global Sectors ─── */}
       <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <h2 className="font-display text-lg font-bold text-text-primary">Global Sector ETFs</h2>
-          <span className="rounded bg-accent-amber/10 px-1.5 py-0.5 font-mono text-xs text-accent-amber">
-            {liveCount > 0 ? `${liveCount}/11 Live` : "Reference"}
-          </span>
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <h2 className="font-display text-lg font-bold text-text-primary">Global Sector ETFs</h2>
+            <span className="rounded bg-accent-amber/10 px-1.5 py-0.5 font-mono text-xs text-accent-amber">
+              {liveCount > 0 ? `${liveCount}/11 Live` : "Reference"}
+            </span>
+          </div>
+          <SortControls value={etfSort} onChange={setEtfSort} />
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {etfs.map((s) => (
+          {sortedEtfs.map((s) => (
             <AssetCard key={s.ticker} icon={s.icon} name={s.name} ticker={s.ticker}
               currentPrice={s.currentPrice} referenceHigh={s.referenceHigh} highLabel={s.highLabel}
               refAth={s.refAth} refAthDate={s.refAthDate} athDate={s.athDate}
