@@ -20,9 +20,27 @@ interface SparklinePoint {
   p: number
 }
 
-async function safeFetch<T>(url: string): Promise<T | null> {
+interface YahooMeta {
+  regularMarketPrice?: number
+  fiftyTwoWeekHigh?: number
+}
+
+interface YahooChart {
+  chart?: {
+    result?: {
+      meta: YahooMeta
+      timestamp?: number[]
+      indicators?: { quote: { close?: (number | null)[] }[] }
+    }[]
+  }
+}
+
+async function safeFetch<T>(url: string, timeout = 8000): Promise<T | null> {
   try {
-    const res = await fetch(url, { next: { revalidate: 60 } })
+    const ctrl = new AbortController()
+    const id = setTimeout(() => ctrl.abort(), timeout)
+    const res = await fetch(url, { signal: ctrl.signal, next: { revalidate: 60 } })
+    clearTimeout(id)
     if (!res.ok) return null
     return res.json()
   } catch {
@@ -30,7 +48,14 @@ async function safeFetch<T>(url: string): Promise<T | null> {
   }
 }
 
-/* ---------- Crypto ---------- */
+function extractSparkline(result: NonNullable<YahooChart["chart"]>["result"][0]): SparklinePoint[] {
+  const ts = result.timestamp
+  const closes = result.indicators?.quote?.[0]?.close
+  if (!ts || !closes) return []
+  return ts.map((t, i) => ({ t, p: closes[i] ?? 0 })).filter((pt) => pt.p > 0)
+}
+
+/* ---------- Crypto (CoinGecko) ---------- */
 
 const CG_HEADERS: Record<string, string> = {
   Accept: "application/json",
@@ -65,23 +90,20 @@ async function fetchCryptoSparkline(id: string): Promise<SparklinePoint[]> {
   }
 }
 
-/* ---------- ETFs ---------- */
+/* ---------- ETFs (Yahoo Finance) ---------- */
 
-async function fetchEtfPrice(ticker: string): Promise<number | null> {
-  const data = await safeFetch<{ Price: number }>(`https://stockprices.dev/api/etfs/${ticker}`)
-  return data?.Price ?? null
-}
-
-async function fetchEtfSparkline(ticker: string): Promise<SparklinePoint[]> {
-  const data = await safeFetch<{
-    chart?: { result?: { timestamp: number[]; indicators: { quote: { close: number[] }[] } }[] }
-  }>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1mo`)
+async function fetchYahooEtf(ticker: string) {
+  const data = await safeFetch<YahooChart>(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1mo`
+  )
   const result = data?.chart?.result?.[0]
-  if (!result) return []
-  const timestamps = result.timestamp
-  const closes = result.indicators?.quote?.[0]?.close
-  if (!timestamps || !closes) return []
-  return timestamps.map((t, i) => ({ t, p: closes[i] })).filter((pt) => pt.p != null)
+  if (!result?.meta?.regularMarketPrice) return null
+
+  return {
+    currentPrice: result.meta.regularMarketPrice,
+    high: result.meta.fiftyTwoWeekHigh ?? result.meta.regularMarketPrice,
+    sparkline: extractSparkline(result),
+  }
 }
 
 /* ---------- Main ---------- */
@@ -106,7 +128,8 @@ export async function GET() {
       name: coin.name,
       icon: COIN_ICONS[coin.id as string] ?? (coin.symbol as string).toUpperCase(),
       currentPrice,
-      ath,
+      referenceHigh: ath,
+      highLabel: "ATH",
       athDate: ((coin.ath_date as string) ?? "").split("T")[0],
       drawdownPct: +drawdownPct.toFixed(2),
       fibZone: getFibZone(drawdownPct),
@@ -116,40 +139,37 @@ export async function GET() {
     }
   })
 
-  // 3. ETF prices (parallel)
-  const etfPriceResults = await Promise.allSettled(ETF_TICKERS.map(fetchEtfPrice))
-
-  // 4. ETF sparklines (parallel)
-  const etfSparkResults = await Promise.allSettled(ETF_TICKERS.map(fetchEtfSparkline))
+  // 3. ETFs via Yahoo Finance (parallel)
+  const yahooResults = await Promise.allSettled(ETF_TICKERS.map(fetchYahooEtf))
 
   const sectors = ETF_TICKERS.map((ticker, idx) => {
-    const livePrice = etfPriceResults[idx].status === "fulfilled" ? etfPriceResults[idx].value : null
+    const yahoo = yahooResults[idx].status === "fulfilled" ? yahooResults[idx].value : null
     const ref = SECTOR_ATH_REFERENCE[ticker]
-    const currentPrice = livePrice ?? ref?.currentPrice ?? 0
-    const ath = ref?.ath ?? 0
-    const drawdownPct = calcDrawdownPct(currentPrice, ath)
 
-    const sparkline =
-      etfSparkResults[idx].status === "fulfilled" && etfSparkResults[idx].value.length > 0
-        ? etfSparkResults[idx].value
-        : []
+    const currentPrice = yahoo?.currentPrice ?? ref?.currentPrice ?? 0
+    const high = yahoo?.high ?? ref?.ath ?? 0
+    const drawdownPct = calcDrawdownPct(currentPrice, high)
+    const sparkline = yahoo?.sparkline ?? []
 
     return {
       ticker,
       name: SECTOR_SHORT_NAMES[ticker] ?? ticker,
       icon: SECTOR_ICONS[ticker] ?? "📊",
       currentPrice,
-      ath,
-      athDate: ref?.athDate ?? "N/A",
+      referenceHigh: high,
+      highLabel: yahoo ? "52W High" : "Ref ATH",
+      refAth: ref?.ath ?? null,
+      refAthDate: ref?.athDate ?? null,
+      athDate: yahoo ? "Last 52w" : (ref?.athDate ?? "N/A"),
       drawdownPct: +drawdownPct.toFixed(2),
       fibZone: getFibZone(drawdownPct),
-      fibPrices: getFibPrices(ath),
+      fibPrices: getFibPrices(high),
       sparkline,
-      source: livePrice ? ("live" as const) : ("reference" as const),
+      source: yahoo ? "live" : "reference",
     }
   })
 
-  // 5. Stats
+  // 4. Stats
   const allAssets = [...cryptos, ...sectors]
   const avgDrawdown =
     allAssets.length > 0

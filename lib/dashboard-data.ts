@@ -165,21 +165,21 @@ export const SECTOR_SHORT_NAMES: Record<string, string> = {
   GLD: "Gold",
 }
 
-// Reference ATH + approximate current price for each global sector ETF
-// Source: approximate market data (for research/education use)
+// Reference 52-week high + approximate current price for each global sector ETF
+// Used as fallback when Yahoo Finance is unavailable
 export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string; currentPrice: number }> = {
-  VGT:  { ath: 645.00, athDate: "2024-12-16", currentPrice: 592.00 },
-  IXG:  { ath: 112.50, athDate: "2024-09-27", currentPrice: 97.80 },
-  RXI:  { ath: 157.80, athDate: "2024-10-14", currentPrice: 133.50 },
-  IXP:  { ath: 104.20, athDate: "2024-11-22", currentPrice: 96.40 },
-  EXI:  { ath: 107.30, athDate: "2024-09-30", currentPrice: 100.20 },
-  IXC:  { ath: 56.80,  athDate: "2022-06-08", currentPrice: 51.30 },
-  KXI:  { ath: 83.50,  athDate: "2024-09-30", currentPrice: 76.90 },
-  PICK: { ath: 51.20,  athDate: "2024-05-20", currentPrice: 43.60 },
-  IXJ:  { ath: 107.60, athDate: "2024-09-30", currentPrice: 99.80 },
-  JXI:  { ath: 79.40,  athDate: "2024-09-30", currentPrice: 73.20 },
-  REET: { ath: 28.60,  athDate: "2024-09-30", currentPrice: 25.10 },
-  GLD:  { ath: 218.00, athDate: "2024-10-30", currentPrice: 205.80 },
+  VGT:  { ath: 126.00, athDate: "2025-03", currentPrice: 118.00 },
+  IXG:  { ath: 135.00, athDate: "2025-03", currentPrice: 129.00 },
+  RXI:  { ath: 165.00, athDate: "2025-02", currentPrice: 155.00 },
+  IXP:  { ath: 108.00, athDate: "2025-02", currentPrice: 101.00 },
+  EXI:  { ath: 112.00, athDate: "2025-03", currentPrice: 106.00 },
+  IXC:  { ath: 58.00,  athDate: "2025-01", currentPrice: 54.00 },
+  KXI:  { ath: 86.00,  athDate: "2025-02", currentPrice: 80.00 },
+  PICK: { ath: 53.00,  athDate: "2025-01", currentPrice: 48.00 },
+  IXJ:  { ath: 110.00, athDate: "2025-03", currentPrice: 103.00 },
+  JXI:  { ath: 82.00,  athDate: "2025-02", currentPrice: 77.00 },
+  REET: { ath: 29.50,  athDate: "2025-03", currentPrice: 27.00 },
+  GLD:  { ath: 510.00, athDate: "2025-03", currentPrice: 377.00 },
 }
 
 export const FIB_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786] as const

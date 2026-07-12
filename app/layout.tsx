@@ -1,13 +1,19 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import Script from "next/script"
 import type { ReactNode } from "react"
 import ThemeToggle from "@/components/theme-toggle"
 import "./globals.css"
 
 export const metadata: Metadata = {
-  title: "FundRadar - ATH Dashboard",
-  description: "Global sector ETFs & crypto ATH tracker with Fibonacci levels.",
+  title: "FundRadar - Accumulation Radar & Rotation",
+  description: "Global sector ETFs, crypto & gold ATH tracker with Fibonacci levels and sector rotation mindmap.",
 }
+
+const NAV = [
+  { href: "/", label: "Accumulate", icon: "🎯" },
+  { href: "/rotation", label: "Rotation", icon: "🔄" },
+]
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -22,13 +28,20 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
         <div className="mx-auto max-w-7xl px-4 py-4 md:px-6 md:py-5">
           <header className="flex items-center justify-between border-b border-bg-border pb-4">
-            <div className="flex items-center gap-3">
-              <div className="font-display text-xl font-bold tracking-tight text-text-primary">
+            <div className="flex items-center gap-4">
+              <Link href="/" className="font-display text-xl font-bold tracking-tight text-text-primary hover:text-accent-green transition-colors">
                 Fund<span className="text-accent-green">Radar</span>
-              </div>
-              <span className="hidden rounded-full border border-bg-border bg-bg-card px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-text-muted sm:inline-block">
-                ATH Dashboard
-              </span>
+              </Link>
+              <nav className="hidden items-center gap-1 sm:flex">
+                {NAV.map((n) => (
+                  <Link key={n.href} href={n.href}
+                    className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-card px-3 py-1.5 font-mono text-[11px] text-text-muted transition-colors hover:border-accent-green/30 hover:text-text-primary"
+                  >
+                    <span className="text-xs">{n.icon}</span>
+                    {n.label}
+                  </Link>
+                ))}
+              </nav>
             </div>
             <ThemeToggle />
           </header>

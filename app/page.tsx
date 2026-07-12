@@ -12,7 +12,10 @@ interface SparklinePoint {
 interface AssetBase {
   icon: string
   currentPrice: number
-  ath: number
+  referenceHigh: number
+  highLabel: string
+  refAth: number | null
+  refAthDate: string | null
   athDate: string
   drawdownPct: number
   fibZone: FibZone
@@ -120,12 +123,15 @@ function FibBar({ drawdownPct }: { drawdownPct: number }) {
   )
 }
 
-function AssetCard({ icon, name, ticker, currentPrice, ath, athDate, drawdownPct, sparkline }: {
+function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel, refAth, refAthDate, athDate, drawdownPct, sparkline }: {
   icon: string
   name: string
   ticker: string
   currentPrice: number
-  ath: number
+  referenceHigh: number
+  highLabel: string
+  refAth: number | null
+  refAthDate: string | null
   athDate: string
   drawdownPct: number
   sparkline: SparklinePoint[]
@@ -151,7 +157,10 @@ function AssetCard({ icon, name, ticker, currentPrice, ath, athDate, drawdownPct
           ${currentPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
         </div>
         <div className="mt-0.5 font-mono text-[10px] text-text-muted">
-          ATH: ${ath.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {athDate}
+          {highLabel}: ${referenceHigh.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · {athDate}
+          {refAth != null && highLabel !== "ATH" && (
+            <span className="ml-1.5">· ATH: ${refAth.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ({refAthDate})</span>
+          )}
         </div>
       </div>
 
@@ -312,7 +321,8 @@ export default function ATHDashboard() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {cryptos.map((c) => (
               <AssetCard key={c.id} icon={c.icon} name={c.name} ticker={c.symbol}
-                currentPrice={c.currentPrice} ath={c.ath} athDate={c.athDate}
+                currentPrice={c.currentPrice} referenceHigh={c.referenceHigh} highLabel={c.highLabel}
+                refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
                 drawdownPct={c.drawdownPct} sparkline={c.sparkline} />
             ))}
           </div>
@@ -330,7 +340,8 @@ export default function ATHDashboard() {
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             <AssetCard icon={gold.icon} name={gold.name} ticker={gold.ticker}
-              currentPrice={gold.currentPrice} ath={gold.ath} athDate={gold.athDate}
+              currentPrice={gold.currentPrice} referenceHigh={gold.referenceHigh} highLabel={gold.highLabel}
+              refAth={gold.refAth} refAthDate={gold.refAthDate} athDate={gold.athDate}
               drawdownPct={gold.drawdownPct} sparkline={gold.sparkline} />
           </div>
         </section>
@@ -347,7 +358,8 @@ export default function ATHDashboard() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {etfs.map((s) => (
             <AssetCard key={s.ticker} icon={s.icon} name={s.name} ticker={s.ticker}
-              currentPrice={s.currentPrice} ath={s.ath} athDate={s.athDate}
+              currentPrice={s.currentPrice} referenceHigh={s.referenceHigh} highLabel={s.highLabel}
+              refAth={s.refAth} refAthDate={s.refAthDate} athDate={s.athDate}
               drawdownPct={s.drawdownPct} sparkline={s.sparkline} />
           ))}
         </div>
