@@ -182,6 +182,21 @@ export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string
   GLD:  { ath: 510.00, athDate: "2026-03", currentPrice: 377.00 },
 }
 
+export const ETF_AUM_WEIGHTS: Record<string, number> = {
+  VGT:  169.2,
+  IXG:  0.608,
+  RXI:  0.255,
+  IXP:  0.599,
+  EXI:  1.41,
+  IXC:  2.28,
+  KXI:  1.04,
+  PICK: 1.20,
+  IXJ:  4.16,
+  JXI:  0.325,
+  REET: 1.50,
+  GLD:  133.48,
+}
+
 export const FIB_LEVELS = [0.236, 0.382, 0.5, 0.618, 0.786] as const
 
 export const FIB_LABELS: Record<number, string> = {

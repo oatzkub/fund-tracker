@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
-import { SECTOR_ICONS, SECTOR_SHORT_NAMES, getDrawdownStyle } from "@/lib/dashboard-data"
+import { SECTOR_ICONS, SECTOR_SHORT_NAMES, getDrawdownStyle, ETF_AUM_WEIGHTS } from "@/lib/dashboard-data"
 
 interface SparklinePoint { t: number; p: number }
 
@@ -125,15 +125,23 @@ export default function RotationPage() {
 
   const { stageAvg, leadingStageIdx } = useMemo(() => {
     if (!data) return { stageAvg: [], leadingStageIdx: 0 }
-    const map = new Map<number, number[]>(STAGES.map((_, i) => [i, []]))
-    for (const s of data.sectors) {
-      const idx = STAGES.findIndex((st) => st.tickers.includes(s.ticker))
-      if (idx >= 0) map.get(idx)?.push(s.drawdownPct)
-    }
-    const avgs = STAGES.map((_, i) => {
-      const vals = map.get(i) ?? []
-      return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : 100
+    
+    const avgs = STAGES.map((stage) => {
+      const stageSectors = data.sectors.filter((s) => stage.tickers.includes(s.ticker))
+      if (stageSectors.length === 0) return 100
+
+      let weightedSum = 0
+      let totalWeight = 0
+
+      for (const s of stageSectors) {
+        const weight = ETF_AUM_WEIGHTS[s.ticker] ?? 1.0
+        weightedSum += s.drawdownPct * weight
+        totalWeight += weight
+      }
+
+      return totalWeight > 0 ? weightedSum / totalWeight : 100
     })
+
     const minAvg = Math.min(...avgs)
     return { stageAvg: avgs, leadingStageIdx: avgs.indexOf(minAvg) }
   }, [data])
