@@ -44,7 +44,7 @@ export async function fetchFundNAV(
     // SEC API returns array of NAV records
     if (!Array.isArray(data)) return []
     
-    return data.map((record: Record<string, unknown>) => ({
+    return data.map((record: any) => ({
       date: String(record.navDate || record.date || ""),
       nav: Number(record.nav || 0),
       valuePD: Number(record.valuePD || 0),
