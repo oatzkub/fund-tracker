@@ -118,7 +118,7 @@ export default function RotationPage() {
 
   const { stageAvg, leadingStageIdx } = useMemo(() => {
     if (!data) return { stageAvg: [], leadingStageIdx: 0 }
-    const map = new Map(STAGES.map((s, i) => [i, []] as const))
+    const map = new Map<number, number[]>(STAGES.map((_, i) => [i, []]))
     for (const s of data.sectors) {
       const idx = STAGES.findIndex((st) => st.tickers.includes(s.ticker))
       if (idx >= 0) map.get(idx)?.push(s.drawdownPct)
