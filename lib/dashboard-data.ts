@@ -133,7 +133,7 @@ export const ROTATION_CYCLES = [
 
 export const TRAILING_STOP_LEVELS = [5, 10, 15] as const
 
-export { estimateLeadMonths, estimateCountdownMonths, progressPercent } from "./rotation-logic.js"
+export { estimateLeadMonths, estimateCountdownMonths, progressPercent } from "./rotation-logic"
 
 export const SECTOR_ICONS: Record<string, string> = {
   VGT:  "💻",

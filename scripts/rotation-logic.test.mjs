@@ -7,7 +7,7 @@ import {
   normalizeRotationScores,
   progressPercent,
   returnOverWeeks,
-} from "../lib/rotation-logic.js"
+} from "../lib/rotation-logic.ts"
 
 test("estimateLeadMonths clamps and rewards leader sectors", () => {
   assert.equal(estimateLeadMonths("leader", 100), 8)
