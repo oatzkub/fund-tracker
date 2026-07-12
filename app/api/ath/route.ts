@@ -111,7 +111,7 @@ async function fetchYahooEtf(ticker: string) {
 export async function GET() {
   // 1. Crypto prices
   const cryptoRaw = await fetchCryptoPrices()
-  const cryptoCoins: Record<string, unknown>[] = Array.isArray(cryptoRaw) ? cryptoRaw : []
+  const cryptoCoins: any[] = Array.isArray(cryptoRaw) ? cryptoRaw : []
 
   // 2. Crypto sparklines (parallel)
   const cryptoSparklines = await Promise.all(
@@ -143,7 +143,8 @@ export async function GET() {
   const yahooResults = await Promise.allSettled(ETF_TICKERS.map(fetchYahooEtf))
 
   const sectors = ETF_TICKERS.map((ticker, idx) => {
-    const yahoo = yahooResults[idx].status === "fulfilled" ? yahooResults[idx].value : null
+    const resItem = yahooResults[idx] as any
+    const yahoo = resItem.status === "fulfilled" ? resItem.value : null
     const ref = SECTOR_ATH_REFERENCE[ticker]
 
     const currentPrice = yahoo?.currentPrice ?? ref?.currentPrice ?? 0
