@@ -95,16 +95,69 @@ async function fetchCryptoSparkline(id: string): Promise<SparklinePoint[]> {
 /* ---------- ETFs (Yahoo Finance) ---------- */
 
 async function fetchYahooEtf(ticker: string) {
-  const data = await safeFetch<YahooChart>(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y`
-  )
-  const result = data?.chart?.result?.[0]
-  if (!result?.meta?.regularMarketPrice) return null
+  const [dailyData, historyData] = await Promise.all([
+    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y`),
+    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=max&events=split`)
+  ])
+
+  const dailyResult = dailyData?.chart?.result?.[0]
+  const historyResult = historyData?.chart?.result?.[0]
+  if (!dailyResult?.meta?.regularMarketPrice) return null
+
+  // Calculate split-adjusted ATH from monthly history
+  const timestamps: number[] = historyResult?.timestamp ?? []
+  const indicators = historyResult?.indicators ?? {}
+  const quote = indicators.quote?.[0] ?? {}
+  const closes: (number | null)[] = quote.close ?? []
+  const highs: (number | null)[] = quote.high ?? []
+
+  // Parse splits
+  const events = historyResult?.events ?? {}
+  const splitsData = events.splits ?? {}
+  const splits = Object.values(splitsData).map((s: any) => ({
+    date: s.date,
+    factor: Number(s.numerator) / Number(s.denominator)
+  })).sort((a: any, b: any) => b.date - a.date)
+
+  let athVal = 0
+  let athTime = 0
+
+  for (let i = 0; i < timestamps.length; i++) {
+    const t = timestamps[i]
+    const c = closes[i] ?? 0
+    const h = highs[i] ?? 0
+    const rawPrice = Math.max(c, h)
+    if (rawPrice <= 0) continue
+
+    // Apply split adjustment
+    let adjFactor = 1.0
+    for (const s of splits) {
+      if (t < s.date) {
+        adjFactor *= s.factor
+      }
+    }
+
+    const adjPrice = rawPrice / adjFactor
+    if (adjPrice > athVal) {
+      athVal = adjPrice
+      athTime = t
+    }
+  }
+
+  const athDate = athTime > 0 
+    ? new Date(athTime * 1000).toISOString().slice(0, 7) // "YYYY-MM"
+    : "N/A"
+
+  // Ensure current 52W High from daily data is also counted if it exceeds monthly ATH
+  const fiftyTwoWeekHigh = dailyResult.meta.fiftyTwoWeekHigh ?? dailyResult.meta.regularMarketPrice ?? 0
+  const finalAth = Math.max(athVal, fiftyTwoWeekHigh)
+  const finalAthDate = finalAth === fiftyTwoWeekHigh ? "Last 52w" : athDate
 
   return {
-    currentPrice: result.meta.regularMarketPrice,
-    high: result.meta.fiftyTwoWeekHigh ?? result.meta.regularMarketPrice,
-    sparkline: extractSparkline(result),
+    currentPrice: dailyResult.meta.regularMarketPrice,
+    ath: finalAth,
+    athDate: finalAthDate,
+    sparkline: extractSparkline(dailyResult),
   }
 }
 
@@ -150,13 +203,9 @@ export async function GET() {
     const ref = SECTOR_ATH_REFERENCE[ticker]
 
     const currentPrice = yahoo?.currentPrice ?? ref?.currentPrice ?? 0
-    const high = yahoo?.high ?? ref?.ath ?? 0
+    const high = yahoo?.ath ?? ref?.ath ?? 0
     const drawdownPct = calcDrawdownPct(currentPrice, high)
     const sparkline = yahoo?.sparkline ?? []
-
-    const isNewAth = !!(yahoo && ref && yahoo.high >= ref.ath)
-    const highLabel = isNewAth ? "ATH" : (yahoo ? "52W High" : "Ref ATH")
-    const refAth = isNewAth ? null : (ref?.ath ?? null)
 
     return {
       ticker,
@@ -164,10 +213,10 @@ export async function GET() {
       icon: SECTOR_ICONS[ticker] ?? "📊",
       currentPrice,
       referenceHigh: high,
-      highLabel,
-      refAth,
-      refAthDate: isNewAth ? null : (ref?.athDate ?? null),
-      athDate: (yahoo && !isNewAth) ? "Last 52w" : (isNewAth ? "New ATH" : (ref?.athDate ?? "N/A")),
+      highLabel: "ATH",
+      refAth: null,
+      refAthDate: null,
+      athDate: yahoo ? yahoo.athDate : (ref?.athDate ?? "N/A"),
       drawdownPct: +drawdownPct.toFixed(2),
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(high),
