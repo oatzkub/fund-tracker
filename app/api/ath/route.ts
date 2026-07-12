@@ -151,7 +151,7 @@ async function fetchYahooEtf(ticker: string) {
   // Ensure current 52W High from daily data is also counted if it exceeds monthly ATH
   const fiftyTwoWeekHigh = dailyResult.meta.fiftyTwoWeekHigh ?? dailyResult.meta.regularMarketPrice ?? 0
   const finalAth = Math.max(athVal, fiftyTwoWeekHigh)
-  const finalAthDate = finalAth === fiftyTwoWeekHigh ? "Last 52w" : athDate
+  const finalAthDate = athDate !== "N/A" ? athDate : "Last 52w"
 
   return {
     currentPrice: dailyResult.meta.regularMarketPrice,

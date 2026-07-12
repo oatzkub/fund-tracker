@@ -228,7 +228,22 @@ export default function ATHDashboard() {
     })
   }, [data])
 
-  const gold = useMemo(() => data?.sectors.find((s) => s.ticker === "GLD"), [data])
+  const coreAssets = useMemo(() => {
+    if (!data) return []
+    const btc = data.cryptos.find((c) => c.symbol === "BTC")
+    const eth = data.cryptos.find((c) => c.symbol === "ETH")
+    const sol = data.cryptos.find((c) => c.symbol === "SOL")
+    const bnb = data.cryptos.find((c) => c.symbol === "BNB")
+    const gld = data.sectors.find((s) => s.ticker === "GLD")
+
+    const list = []
+    if (btc) list.push({ ...btc, keyId: btc.id, tickerVal: btc.symbol })
+    if (eth) list.push({ ...eth, keyId: eth.id, tickerVal: eth.symbol })
+    if (sol) list.push({ ...sol, keyId: sol.id, tickerVal: sol.symbol })
+    if (gld) list.push({ ...gld, keyId: gld.ticker, tickerVal: gld.ticker })
+    if (bnb) list.push({ ...bnb, keyId: bnb.id, tickerVal: bnb.symbol })
+    return list
+  }, [data])
   const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLD") ?? [], [data])
 
   if (loading) {
@@ -311,38 +326,20 @@ export default function ATHDashboard() {
         </div>
       </section>
 
-      {/* ─── Crypto ─── */}
-      {cryptos.length > 0 && (
+      {/* ─── Crypto & Gold ─── */}
+      {coreAssets.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold text-text-primary">Cryptocurrencies</h2>
+            <h2 className="font-display text-lg font-bold text-text-primary">Crypto & Gold</h2>
             <span className="rounded bg-accent-green/10 px-1.5 py-0.5 font-mono text-xs text-accent-green">Live</span>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {cryptos.map((c) => (
-              <AssetCard key={c.id} icon={c.icon} name={c.name} ticker={c.symbol}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {coreAssets.map((c) => (
+              <AssetCard key={c.keyId} icon={c.icon} name={c.name} ticker={c.tickerVal}
                 currentPrice={c.currentPrice} referenceHigh={c.referenceHigh} highLabel={c.highLabel}
                 refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
                 drawdownPct={c.drawdownPct} sparkline={c.sparkline} />
             ))}
-          </div>
-        </section>
-      )}
-
-      {/* ─── Gold ─── */}
-      {gold && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <h2 className="font-display text-lg font-bold text-text-primary">Commodities</h2>
-            <span className={`rounded px-1.5 py-0.5 font-mono text-xs ${gold.source === "live" ? "bg-accent-green/10 text-accent-green" : "bg-accent-amber/10 text-accent-amber"}`}>
-              {gold.source === "live" ? "Live" : "Reference"}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            <AssetCard icon={gold.icon} name={gold.name} ticker={gold.ticker}
-              currentPrice={gold.currentPrice} referenceHigh={gold.referenceHigh} highLabel={gold.highLabel}
-              refAth={gold.refAth} refAthDate={gold.refAthDate} athDate={gold.athDate}
-              drawdownPct={gold.drawdownPct} sparkline={gold.sparkline} />
           </div>
         </section>
       )}
