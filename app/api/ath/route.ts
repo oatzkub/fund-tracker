@@ -25,13 +25,15 @@ interface YahooMeta {
   fiftyTwoWeekHigh?: number
 }
 
+interface YahooResult {
+  meta: YahooMeta
+  timestamp?: number[]
+  indicators?: { quote: { close?: (number | null)[] }[] }
+}
+
 interface YahooChart {
   chart?: {
-    result?: {
-      meta: YahooMeta
-      timestamp?: number[]
-      indicators?: { quote: { close?: (number | null)[] }[] }
-    }[]
+    result?: YahooResult[]
   }
 }
 
@@ -48,7 +50,7 @@ async function safeFetch<T>(url: string, timeout = 8000): Promise<T | null> {
   }
 }
 
-function extractSparkline(result: NonNullable<YahooChart["chart"]>["result"][0]): SparklinePoint[] {
+function extractSparkline(result: YahooResult): SparklinePoint[] {
   const ts = result.timestamp
   const closes = result.indicators?.quote?.[0]?.close
   if (!ts || !closes) return []
