@@ -95,6 +95,13 @@ function getTrend(sparkline: SparklinePoint[]): "up" | "down" | "flat" {
   return "flat"
 }
 
+function getSparklineColor(sparkline: SparklinePoint[]): string {
+  if (!sparkline || sparkline.length < 2) return "#8888aa"
+  const first = sparkline[0].p
+  const last = sparkline[sparkline.length - 1].p
+  return last >= first ? "#00e5a0" : "#ff4d6d"
+}
+
 const TREND_ICON = { up: "↑", down: "↓", flat: "→" }
 const TREND_COLOR = { up: "text-accent-green", down: "text-accent-red", flat: "text-text-muted" }
 
@@ -248,7 +255,7 @@ export default function RotationPage() {
                           ${s.currentPrice.toFixed(2)}
                         </span>
                       </div>
-                      <MiniSparkline data={s.sparkline} id={ticker} color={style.text.includes("green") ? "#00e5a0" : style.text.includes("amber") ? "#fbbf24" : style.text.includes("blue") ? "#38bdf8" : style.text.includes("purple") ? "#a78bfa" : "#ff4d6d"} />
+                      <MiniSparkline data={s.sparkline} id={ticker} color={getSparklineColor(s.sparkline)} />
                     </div>
                   )
                 })}

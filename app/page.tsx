@@ -49,12 +49,11 @@ const CHART_COLORS = {
   red: "#ff4d6d",
 }
 
-function getChartColor(drawdownPct: number): string {
-  if (drawdownPct <= 23.6) return CHART_COLORS.green
-  if (drawdownPct <= 38.2) return CHART_COLORS.amber
-  if (drawdownPct <= 50) return CHART_COLORS.blue
-  if (drawdownPct <= 61.8) return CHART_COLORS.purple
-  return CHART_COLORS.red
+function getTrendColor(sparkline: SparklinePoint[]): string {
+  if (!sparkline || sparkline.length < 2) return "#8888aa"
+  const first = sparkline[0].p
+  const last = sparkline[sparkline.length - 1].p
+  return last >= first ? CHART_COLORS.green : CHART_COLORS.red
 }
 
 function getZoneLabel(drawdownPct: number): { label: string; action: string } {
@@ -137,7 +136,7 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
   sparkline: SparklinePoint[]
 }) {
   const style = getDrawdownStyle(drawdownPct)
-  const chartColor = getChartColor(drawdownPct)
+  const chartColor = getTrendColor(sparkline)
   const zone = getZoneLabel(drawdownPct)
 
   return (
