@@ -311,4 +311,47 @@ export function calculateRSI(prices: number[], period: number = 14): number | nu
   return 100 - 100 / (1 + rs)
 }
 
+export const TARGET_ICONS: Record<string, string> = {
+  AAPL: "🍎",
+  GOOG: "🔍",
+  TSM:  "🇹🇼",
+  AMD:  "💻",
+  VOO:  "🇺🇸",
+  QQQM: "📈",
+  SMH:  "⚡",
+  AVUV: "💎",
+  SCHD: "💵",
+  VXUS: "🌐",
+  VWO:  "🌏",
+}
+
+export const TARGET_DESCRIPTIONS: Record<string, string> = {
+  AAPL: "Apple - ผลิตภัณฑ์ iPhone/Mac",
+  GOOG: "Alphabet - ค้นหา Google/AI",
+  TSM:  "TSMC - ผลิตชิปเซมิคอนดักเตอร์",
+  AMD:  "AMD - ออกแบบชิป CPU/GPU/AI",
+  VOO:  "Vanguard S&P 500 - หุ้นใหญ่สหรัฐ",
+  QQQM: "Invesco Nasdaq 100 - หุ้นเติบโตสหรัฐ",
+  SMH:  "VanEck Semiconductor - กลุ่มชิป & AI",
+  AVUV: "Avantis US Small Value - หุ้นเล็กมูลค่าดี",
+  SCHD: "Schwab Dividend - หุ้นปันผลเติบโต",
+  VXUS: "Vanguard International - หุ้นนอกสหรัฐ",
+  VWO:  "Vanguard Emerging - หุ้นตลาดเกิดใหม่",
+}
+
+export const TARGET_ATH_REFERENCE: Record<string, { ath: number; athDate: string; currentPrice: number }> = {
+  AAPL: { ath: 237.07, athDate: "2024-07", currentPrice: 228.00 },
+  GOOG: { ath: 191.85, athDate: "2024-07", currentPrice: 185.00 },
+  TSM:  { ath: 193.02, athDate: "2024-07", currentPrice: 180.00 },
+  AMD:  { ath: 227.30, athDate: "2024-03", currentPrice: 160.00 },
+  VOO:  { ath: 520.15, athDate: "2024-07", currentPrice: 505.00 },
+  QQQM: { ath: 206.80, athDate: "2024-07", currentPrice: 200.00 },
+  SMH:  { ath: 280.50, athDate: "2024-07", currentPrice: 260.00 },
+  AVUV: { ath: 98.40,  athDate: "2024-07", currentPrice: 95.00 },
+  SCHD: { ath: 84.10,  athDate: "2024-07", currentPrice: 82.00 },
+  VXUS: { ath: 66.80,  athDate: "2024-07", currentPrice: 64.00 },
+  VWO:  { ath: 46.20,  athDate: "2024-07", currentPrice: 44.00 },
+}
+
+
 

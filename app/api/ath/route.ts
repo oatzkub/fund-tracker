@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import {
   SECTOR_ATH_REFERENCE, SECTOR_ICONS, SECTOR_SHORT_NAMES,
+  TARGET_ICONS, TARGET_DESCRIPTIONS, TARGET_ATH_REFERENCE,
   calcDrawdownPct, getFibPrices, getFibZone, calculateEMA, calculateRSI,
 } from "@/lib/dashboard-data"
 
@@ -14,6 +15,7 @@ const COIN_ICONS: Record<string, string> = {
 }
 
 const ETF_TICKERS = ["IXN", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM"]
+const TARGET_TICKERS = ["AAPL", "GOOG", "TSM", "AMD", "VOO", "QQQM", "SMH", "AVUV", "SCHD", "VXUS", "VWO"]
 
 interface SparklinePoint {
   t: number
@@ -96,9 +98,9 @@ async function fetchCryptoWeeklyData(symbol: string) {
   }
 }
 
-/* ---------- ETFs (Yahoo Finance) ---------- */
+/* ---------- Yahoo Finance General Asset Fetcher ---------- */
 
-async function fetchYahooEtf(ticker: string) {
+async function fetchYahooAsset(ticker: string) {
   const [weeklyData, historyData] = await Promise.all([
     safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1wk&range=5y`),
     safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=max`)
@@ -194,11 +196,52 @@ function calculateDCAMultiplier(
 /* ---------- Main ---------- */
 
 export async function GET() {
-  // 1. Live Crypto prices & Metadata
+  // 1. Target Accumulation Assets via Yahoo Finance (parallel)
+  const targetResults = await Promise.allSettled(TARGET_TICKERS.map(fetchYahooAsset))
+
+  const targetAssets = TARGET_TICKERS.map((ticker, idx) => {
+    const resItem = targetResults[idx]
+    const yahoo = resItem.status === "fulfilled" ? resItem.value : null
+    const ref = TARGET_ATH_REFERENCE[ticker]
+
+    const currentPrice = yahoo?.currentPrice ?? ref?.currentPrice ?? 0
+    const high = yahoo?.ath ?? ref?.ath ?? 0
+    const drawdownPct = calcDrawdownPct(currentPrice, high)
+    const sparkline = yahoo?.sparkline ?? []
+    const ema50 = yahoo?.ema50 ?? null
+    const ema200 = yahoo?.ema200 ?? null
+    const rsi = yahoo?.rsi ?? null
+
+    const { multiplier, status } = calculateDCAMultiplier(currentPrice, drawdownPct, ema200, rsi)
+
+    return {
+      ticker,
+      name: TARGET_DESCRIPTIONS[ticker] ?? ticker,
+      icon: TARGET_ICONS[ticker] ?? "📊",
+      currentPrice,
+      referenceHigh: high,
+      highLabel: "ATH",
+      refAth: null,
+      refAthDate: null,
+      athDate: yahoo ? yahoo.athDate : (ref?.athDate ?? "N/A"),
+      drawdownPct: +drawdownPct.toFixed(2),
+      fibZone: getFibZone(drawdownPct),
+      fibPrices: getFibPrices(high),
+      sparkline,
+      ema50,
+      ema200,
+      rsi,
+      dcaMultiplier: multiplier,
+      dcaStatus: status,
+      source: yahoo ? "live" : "reference",
+    }
+  })
+
+  // 2. Live Crypto prices & Metadata from CoinGecko
   const cryptoRaw = await fetchCryptoPrices()
   const cryptoCoins: any[] = Array.isArray(cryptoRaw) ? cryptoRaw : []
 
-  // 2. Crypto weekly historical charts (parallel)
+  // 3. Crypto weekly historical charts (parallel)
   const cryptoWeeklyResults = await Promise.all(
     cryptoCoins.map((c) => fetchCryptoWeeklyData((c.symbol as string).toUpperCase()))
   )
@@ -238,8 +281,8 @@ export async function GET() {
     }
   })
 
-  // 3. ETFs via Yahoo Finance (parallel)
-  const yahooResults = await Promise.allSettled(ETF_TICKERS.map(fetchYahooEtf))
+  // 4. ETFs via Yahoo Finance (parallel)
+  const yahooResults = await Promise.allSettled(ETF_TICKERS.map(fetchYahooAsset))
 
   const sectors = ETF_TICKERS.map((ticker, idx) => {
     const resItem = yahooResults[idx] as any
@@ -279,14 +322,15 @@ export async function GET() {
     }
   })
 
-  // 4. Stats
-  const allAssets = [...cryptos, ...sectors]
+  // 5. Stats
+  const allAssets = [...targetAssets, ...cryptos, ...sectors]
   const avgDrawdown =
     allAssets.length > 0
       ? allAssets.reduce((s, a) => s + a.drawdownPct, 0) / allAssets.length
       : 0
 
   return NextResponse.json({
+    targetAssets,
     cryptos,
     sectors,
     stats: {
@@ -294,6 +338,7 @@ export async function GET() {
       avgDrawdown: +avgDrawdown.toFixed(2),
       cryptoCount: cryptos.length,
       sectorCount: sectors.length,
+      targetCount: targetAssets.length,
     },
     updatedAt: new Date().toISOString(),
   })

@@ -40,9 +40,10 @@ interface SectorAsset extends AssetBase {
 }
 
 interface ATHResponse {
+  targetAssets: AssetBase[]
   cryptos: CryptoAsset[]
   sectors: SectorAsset[]
-  stats: { total: number; avgDrawdown: number; cryptoCount: number; sectorCount: number }
+  stats: { total: number; avgDrawdown: number; cryptoCount: number; sectorCount: number; targetCount: number }
   updatedAt: string
 }
 
@@ -349,6 +350,7 @@ export default function ATHDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [cryptoSort, setCryptoSort] = useState<"default" | "drawdown" | "name">("default")
   const [etfSort, setEtfSort] = useState<"default" | "drawdown" | "name">("default")
+  const [targetSort, setTargetSort] = useState<"default" | "drawdown" | "name">("default")
 
   useEffect(() => {
     let alive = true
@@ -366,12 +368,25 @@ export default function ATHDashboard() {
 
   const zoneCounts = useMemo(() => {
     if (!data) return ZONE_META.map((z) => ({ ...z, count: 0 }))
-    const all = [...data.cryptos, ...data.sectors] as { drawdownPct: number }[]
+    const all = [...data.targetAssets, ...data.cryptos, ...data.sectors] as { drawdownPct: number }[]
     return ZONE_META.map((z, idx) => {
       const prevMax = idx === 0 ? -Infinity : ZONE_META[idx - 1].max
       return { ...z, count: all.filter((a) => a.drawdownPct > prevMax && a.drawdownPct <= z.max).length }
     })
   }, [data])
+
+  const targetAssets = useMemo(() => data?.targetAssets ?? [], [data])
+
+  const sortedTargetAssets = useMemo(() => {
+    const list = [...targetAssets]
+    if (targetSort === "drawdown") {
+      return list.sort((a, b) => b.drawdownPct - a.drawdownPct)
+    }
+    if (targetSort === "name") {
+      return list.sort((a, b) => a.ticker.localeCompare(b.ticker))
+    }
+    return list
+  }, [targetAssets, targetSort])
 
   const coreAssets = useMemo(() => {
     if (!data) return []
@@ -461,11 +476,12 @@ export default function ATHDashboard() {
               Deeper drawdown = better entry for long-term DCA. Gold, crypto, and 11 global sectors covered.
             </p>
           </div>
-          <div className="grid gap-2 sm:grid-cols-4">
+          <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">
             <StatCard label="Assets Tracked" value={String(stats.total)} />
+            <StatCard label="Target Focus" value={String(stats.targetCount)} />
             <StatCard label="Crypto" value={String(stats.cryptoCount)} />
             <StatCard label="Sectors + Gold" value={`${stats.sectorCount} (${liveCount} live)`} />
-            <div className={`rounded-xl border border-bg-border ${ddColor.bg} p-3 text-center`}>
+            <div className={`rounded-xl border border-bg-border ${ddColor.bg} p-3 text-center col-span-2 sm:col-span-1`}>
               <div className="font-mono text-xs uppercase tracking-widest text-text-muted">Avg Drawdown</div>
               <div className={`mt-1 font-display text-xl font-bold ${ddColor.text}`}>
                 −{Math.abs(stats.avgDrawdown).toFixed(1)}%
@@ -492,6 +508,29 @@ export default function ATHDashboard() {
           ))}
         </div>
       </section>
+
+      {/* ─── Target Accumulation Assets ─── */}
+      {targetAssets.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <h2 className="font-display text-lg font-bold text-text-primary">สินทรัพย์เป้าหมายสะสม (Target Accumulation)</h2>
+              <span className="rounded bg-accent-blue/10 px-1.5 py-0.5 font-mono text-xs text-accent-blue">Focus</span>
+            </div>
+            <SortControls value={targetSort} onChange={setTargetSort} />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {sortedTargetAssets.map((t) => (
+              <AssetCard key={t.ticker} icon={t.icon} name={t.name} ticker={t.ticker}
+                currentPrice={t.currentPrice} referenceHigh={t.referenceHigh} highLabel={t.highLabel}
+                refAth={t.refAth} refAthDate={t.refAthDate} athDate={t.athDate}
+                drawdownPct={t.drawdownPct} sparkline={t.sparkline}
+                ema50={t.ema50} ema200={t.ema200} rsi={t.rsi}
+                dcaMultiplier={t.dcaMultiplier} dcaStatus={t.dcaStatus} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ─── Crypto & Gold ─── */}
       {sortedCoreAssets.length > 0 && (
