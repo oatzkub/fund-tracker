@@ -174,13 +174,13 @@ function AssetCard({
 
   return (
     <div className={`group relative overflow-hidden rounded-2xl border border-bg-border ${style.bg} p-4 transition-all hover:border-opacity-60`}>
-      <div className="flex items-start justify-between">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-bg-base/80 text-lg">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-bg-base/80 text-lg">
           {icon}
         </div>
-        <div className="text-right">
+        <div className="min-w-0 flex-1 text-right">
           <div className="font-mono text-xs font-semibold text-text-primary">{ticker}</div>
-          <div className="font-mono text-xs text-text-muted">{name}</div>
+          <div className="font-mono text-[9px] leading-tight text-text-muted truncate" title={name}>{name}</div>
         </div>
       </div>
 
@@ -221,43 +221,38 @@ function AssetCard({
       </div>
 
       {/* EMA, RSI & DCA Section */}
-      <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-muted">
-        <div className="grid grid-cols-2 gap-x-2">
-          <div className="flex justify-between pr-1">
-            <span>W.EMA 50</span>
-            <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
-              {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
-              {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
-            </span>
-          </div>
-          <div className="flex justify-between pl-1 border-l border-bg-border/30">
-            <span>W.EMA 200</span>
-            <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
-              {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
-              {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
-            </span>
-          </div>
+      <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-secondary space-y-1">
+        <div className="flex justify-between">
+          <span>W.EMA 50</span>
+          <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
+            {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+            {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
+          </span>
         </div>
-
-        <div className="mt-1.5 grid grid-cols-2 gap-x-2 border-t border-bg-border/10 pt-1.5">
-          <div className="flex justify-between pr-1">
-            <span>W.RSI (14)</span>
-            <span className={`font-semibold ${rsi && rsi <= 40 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
-              {rsi ? rsi.toFixed(1) : "N/A"}
-            </span>
-          </div>
-          <div className="flex justify-between pl-1 border-l border-bg-border/30">
-            <span>Structure</span>
-            {ema50 && ema200 ? (
-              ema50 >= ema200 ? (
-                <span className="font-bold text-accent-green">Golden ▲</span>
-              ) : (
-                <span className="font-bold text-accent-red">Death ▼</span>
-              )
+        <div className="flex justify-between">
+          <span>W.EMA 200</span>
+          <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
+            {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+            {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span>W.RSI (14)</span>
+          <span className={`font-semibold ${rsi && rsi <= 45 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
+            {rsi ? rsi.toFixed(1) : "N/A"}
+          </span>
+        </div>
+        <div className="flex justify-between">
+          <span>Structure</span>
+          {ema50 && ema200 ? (
+            ema50 >= ema200 ? (
+              <span className="font-bold text-accent-green">Golden ▲</span>
             ) : (
-              <span>N/A</span>
-            )}
-          </div>
+              <span className="font-bold text-accent-red">Death ▼</span>
+            )
+          ) : (
+            <span className="text-text-muted">N/A</span>
+          )}
         </div>
 
         {/* DCA Multiplier Badge */}
@@ -290,24 +285,21 @@ function AssetCard({
         </div>
 
         {/* 3-Dot scorecard */}
-        <div className="mt-2.5 flex items-center justify-between border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-muted">
-          <span>Indicators</span>
-          <div className="flex gap-2">
-            {/* FIB dot */}
-            <div className="flex items-center gap-1">
-              <span className={`h-1.5 w-1.5 rounded-full ${drawdownPct >= 38.2 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
-              <span>FIB</span>
-            </div>
-            {/* CROSS dot */}
-            <div className="flex items-center gap-1">
-              <span className={`h-1.5 w-1.5 rounded-full ${ema50 && ema200 && ema50 >= ema200 ? "bg-accent-green" : "bg-accent-red"}`} />
-              <span>CROSS</span>
-            </div>
-            {/* RSI dot */}
-            <div className="flex items-center gap-1">
-              <span className={`h-1.5 w-1.5 rounded-full ${rsi && rsi <= 45 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
-              <span>RSI</span>
-            </div>
+        <div className="mt-2 flex items-center justify-center gap-3.5 border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-muted">
+          {/* FIB dot */}
+          <div className="flex items-center gap-1">
+            <span className={`h-1.5 w-1.5 rounded-full ${drawdownPct >= 38.2 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
+            <span>FIB</span>
+          </div>
+          {/* CROSS dot */}
+          <div className="flex items-center gap-1">
+            <span className={`h-1.5 w-1.5 rounded-full ${ema50 && ema200 && ema50 >= ema200 ? "bg-accent-green" : "bg-accent-red"}`} />
+            <span>CROSS</span>
+          </div>
+          {/* RSI dot */}
+          <div className="flex items-center gap-1">
+            <span className={`h-1.5 w-1.5 rounded-full ${rsi && rsi <= 45 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
+            <span>RSI</span>
           </div>
         </div>
       </div>
@@ -524,7 +516,7 @@ export default function ATHDashboard() {
             </div>
             <SortControls value={targetSort} onChange={setTargetSort} />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {sortedTargetAssets.map((t) => (
               <AssetCard key={t.ticker} icon={t.icon} name={t.name} ticker={t.ticker}
                 currentPrice={t.currentPrice} referenceHigh={t.referenceHigh} highLabel={t.highLabel}
@@ -547,7 +539,7 @@ export default function ATHDashboard() {
             </div>
             <SortControls value={cryptoSort} onChange={setCryptoSort} />
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {sortedCoreAssets.map((c) => (
               <AssetCard key={c.keyId} icon={c.icon} name={c.name} ticker={c.tickerVal}
                 currentPrice={c.currentPrice} referenceHigh={c.referenceHigh} highLabel={c.highLabel}
@@ -571,7 +563,7 @@ export default function ATHDashboard() {
           </div>
           <SortControls value={etfSort} onChange={setEtfSort} />
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {sortedEtfs.map((s) => (
             <AssetCard key={s.ticker} icon={s.icon} name={s.name} ticker={s.ticker}
               currentPrice={s.currentPrice} referenceHigh={s.referenceHigh} highLabel={s.highLabel}

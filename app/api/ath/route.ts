@@ -12,6 +12,10 @@ const COIN_ICONS: Record<string, string> = {
   ethereum: "♦",
   solana: "◎",
   binancecoin: "⬡",
+  "hyperliquid-spot": "💧",
+  uniswap: "🦄",
+  aave: "👻",
+  astar: "✶",
 }
 
 const ETF_TICKERS = ["IXN", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM"]
@@ -61,7 +65,7 @@ const CG_HEADERS: Record<string, string> = {
 }
 
 async function fetchCryptoPrices() {
-  const ids = "bitcoin,ethereum,solana,binancecoin"
+  const ids = "bitcoin,ethereum,solana,binancecoin,hyperliquid-spot,uniswap,aave,astar"
   try {
     const res = await fetch(
       `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&per_page=10&page=1&sparkline=false&price_change_percentage=24h,7d`,
