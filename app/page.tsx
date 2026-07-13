@@ -198,12 +198,14 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
             <span>EMA 50</span>
             <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
               {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+              {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
             </span>
           </div>
           <div className="flex justify-between pl-1 border-l border-bg-border/30">
             <span>EMA 200</span>
             <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
               {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+              {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
             </span>
           </div>
         </div>
@@ -211,9 +213,9 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
           <div className="mt-1.5 flex items-center justify-between border-t border-bg-border/10 pt-1 text-[9px] uppercase tracking-wider">
             <span>Structure</span>
             {ema50 >= ema200 ? (
-              <span className="font-bold text-accent-green">Golden Cross</span>
+              <span className="font-bold text-accent-green">Golden Cross ▲</span>
             ) : (
-              <span className="font-bold text-accent-red">Death Cross</span>
+              <span className="font-bold text-accent-red">Death Cross ▼</span>
             )}
           </div>
         )}
@@ -481,12 +483,12 @@ export default function ATHDashboard() {
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
                 <span className="h-2 w-2 rounded-full bg-accent-green" />
-                <span className="font-mono text-xs text-accent-green font-semibold">Green</span>
+                <span className="font-mono text-xs text-accent-green font-semibold">Green ▲</span>
                 <span className="font-mono text-[11px] text-text-secondary">Price &ge; EMA (Bullish)</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
                 <span className="h-2 w-2 rounded-full bg-accent-red" />
-                <span className="font-mono text-xs text-accent-red font-semibold">Red</span>
+                <span className="font-mono text-xs text-accent-red font-semibold">Red ▼</span>
                 <span className="font-mono text-[11px] text-text-secondary">Price &lt; EMA (Bearish)</span>
               </div>
             </div>
@@ -496,11 +498,11 @@ export default function ATHDashboard() {
             </p>
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
-                <span className="font-mono text-xs text-accent-green font-bold">Golden Cross</span>
+                <span className="font-mono text-xs text-accent-green font-bold">Golden Cross ▲</span>
                 <span className="font-mono text-[11px] text-text-secondary">EMA 50 &ge; EMA 200 (Uptrend)</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
-                <span className="font-mono text-xs text-accent-red font-bold">Death Cross</span>
+                <span className="font-mono text-xs text-accent-red font-bold">Death Cross ▼</span>
                 <span className="font-mono text-[11px] text-text-secondary">EMA 50 &lt; EMA 200 (Downtrend)</span>
               </div>
             </div>
