@@ -39,8 +39,13 @@ interface SectorAsset extends AssetBase {
   name: string
 }
 
+interface TargetAsset extends AssetBase {
+  ticker: string
+  name: string
+}
+
 interface ATHResponse {
-  targetAssets: AssetBase[]
+  targetAssets: TargetAsset[]
   cryptos: CryptoAsset[]
   sectors: SectorAsset[]
   stats: { total: number; avgDrawdown: number; cryptoCount: number; sectorCount: number; targetCount: number }
