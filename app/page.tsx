@@ -282,6 +282,28 @@ function AssetCard({
             </span>
           </div>
         </div>
+
+        {/* 3-Dot scorecard */}
+        <div className="mt-2.5 flex items-center justify-between border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-muted">
+          <span>Indicators</span>
+          <div className="flex gap-2">
+            {/* FIB dot */}
+            <div className="flex items-center gap-1">
+              <span className={`h-1.5 w-1.5 rounded-full ${drawdownPct >= 38.2 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
+              <span>FIB</span>
+            </div>
+            {/* CROSS dot */}
+            <div className="flex items-center gap-1">
+              <span className={`h-1.5 w-1.5 rounded-full ${ema50 && ema200 && ema50 >= ema200 ? "bg-accent-green" : "bg-accent-red"}`} />
+              <span>CROSS</span>
+            </div>
+            {/* RSI dot */}
+            <div className="flex items-center gap-1">
+              <span className={`h-1.5 w-1.5 rounded-full ${rsi && rsi <= 45 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
+              <span>RSI</span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -642,6 +664,17 @@ export default function ATHDashboard() {
                 <strong className="text-text-primary">4. ประโยชน์สูงสุดของ Fibonacci Retracement:</strong>
                 <br />
                 คำนวณจากยอดดอยสูงสุดประวัติศาสตร์ (ATH) ช่วยเตือนไม่ให้เราไล่ราคาเมื่อตลาดทำจุดสูงสุดใหม่ และช่วยยืนยันระดับความคุ้มค่าเมื่อสินทรัพย์ปรับฐานลงมาลึก
+              </p>
+              <p>
+                <strong className="text-text-primary">5. จุดสัญญาณตรวจสอบเงื่อนไขสะสม (Indicators Dots):</strong>
+                <br />
+                แสดงไฟสัญญาณ เขียว 🟢 (ผ่านเงื่อนไขน่าช้อนซื้อ) / แดง 🔴 (ไม่ผ่านเงื่อนไข):
+                <br />
+                • <strong className="text-text-primary">FIB</strong>: เขียวเมื่อราคาย่อตัวจาก ATH &ge; 38.2% (เข้าสู่โซนสะสม)
+                <br />
+                • <strong className="text-text-primary">CROSS</strong>: เขียวเมื่อเป็นขาขึ้นรอบใหญ่ (Weekly Golden Cross)
+                <br />
+                • <strong className="text-text-primary">RSI</strong>: เขียวเมื่อ Weekly RSI &le; 45 (สภาวะแรงขายมากเกินไป/เป็นจุดซื้อสวนที่คุ้มค่า)
               </p>
             </div>
           </div>
