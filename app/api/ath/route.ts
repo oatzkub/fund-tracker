@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import {
   SECTOR_ATH_REFERENCE, SECTOR_ICONS, SECTOR_SHORT_NAMES,
-  calcDrawdownPct, getFibPrices, getFibZone,
+  calcDrawdownPct, getFibPrices, getFibZone, calculateEMA,
 } from "@/lib/dashboard-data"
 
 export const revalidate = 60
@@ -96,7 +96,7 @@ async function fetchCryptoSparkline(id: string): Promise<SparklinePoint[]> {
 
 async function fetchYahooEtf(ticker: string) {
   const [dailyData, historyData] = await Promise.all([
-    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y`),
+    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=2y`),
     safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=max`)
   ])
 
@@ -131,11 +131,18 @@ async function fetchYahooEtf(ticker: string) {
   const finalAth = Math.max(athVal, fiftyTwoWeekHigh)
   const finalAthDate = athDate !== "N/A" ? athDate : "Last 52w"
 
+  const fullSparkline = extractSparkline(dailyResult)
+  const prices = fullSparkline.map((pt) => pt.p)
+  const ema50 = calculateEMA(prices, 50)
+  const ema200 = calculateEMA(prices, 200)
+
   return {
     currentPrice: dailyResult.meta.regularMarketPrice,
     ath: finalAth,
     athDate: finalAthDate,
-    sparkline: extractSparkline(dailyResult),
+    sparkline: fullSparkline.slice(-252),
+    ema50: ema50 ? +ema50.toFixed(2) : null,
+    ema200: ema200 ? +ema200.toFixed(2) : null,
   }
 }
 
@@ -155,6 +162,11 @@ export async function GET() {
     const currentPrice = coin.current_price as number
     const ath = coin.ath as number
     const drawdownPct = calcDrawdownPct(currentPrice, ath)
+    const sparkline = cryptoSparklines[idx]
+    const prices = sparkline.map((pt) => pt.p)
+    const ema50 = calculateEMA(prices, 50)
+    const ema200 = calculateEMA(prices, 200)
+
     return {
       id: coin.id,
       symbol: (coin.symbol as string).toUpperCase(),
@@ -167,7 +179,9 @@ export async function GET() {
       drawdownPct: +drawdownPct.toFixed(2),
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(ath),
-      sparkline: cryptoSparklines[idx],
+      sparkline,
+      ema50: ema50 ? +ema50.toFixed(2) : null,
+      ema200: ema200 ? +ema200.toFixed(2) : null,
       source: "coingecko",
     }
   })
@@ -199,6 +213,8 @@ export async function GET() {
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(high),
       sparkline,
+      ema50: yahoo?.ema50 ?? null,
+      ema200: yahoo?.ema200 ?? null,
       source: yahoo ? "live" : "reference",
     }
   })

@@ -264,3 +264,16 @@ export function validateGlobalSectors(sectors: readonly GlobalSectorItem[] = GLO
     }
   }
 }
+
+export function calculateEMA(prices: number[], period: number): number | null {
+  if (prices.length < period) return null
+  const k = 2 / (period + 1)
+  // Use simple average (SMA) of the first 'period' elements as the starting EMA
+  let ema = prices.slice(0, period).reduce((sum, p) => sum + p, 0) / period
+  
+  for (let i = period; i < prices.length; i++) {
+    ema = prices[i] * k + ema * (1 - k)
+  }
+  return ema
+}
+

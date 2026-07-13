@@ -21,6 +21,8 @@ interface AssetBase {
   fibZone: FibZone
   sparkline: SparklinePoint[]
   source: string
+  ema50: number | null
+  ema200: number | null
 }
 
 interface CryptoAsset extends AssetBase {
@@ -122,7 +124,7 @@ function FibBar({ drawdownPct }: { drawdownPct: number }) {
   )
 }
 
-function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel, refAth, refAthDate, athDate, drawdownPct, sparkline }: {
+function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel, refAth, refAthDate, athDate, drawdownPct, sparkline, ema50, ema200 }: {
   icon: string
   name: string
   ticker: string
@@ -134,6 +136,8 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
   athDate: string
   drawdownPct: number
   sparkline: SparklinePoint[]
+  ema50: number | null
+  ema200: number | null
 }) {
   const style = getDrawdownStyle(drawdownPct)
   const chartColor = getTrendColor(sparkline)
@@ -185,6 +189,22 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
       <FibBar drawdownPct={drawdownPct} />
       <div className="mt-1.5 flex justify-between font-mono text-[10px] text-text-muted">
         <span>ATH</span><span>23.6%</span><span>38.2%</span><span>50%</span><span>61.8%</span><span>78.6%</span>
+      </div>
+
+      {/* EMA Section */}
+      <div className="mt-2.5 grid grid-cols-2 gap-x-2 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-muted">
+        <div className="flex justify-between pr-1">
+          <span>EMA 50</span>
+          <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
+            {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+          </span>
+        </div>
+        <div className="flex justify-between pl-1 border-l border-bg-border/30">
+          <span>EMA 200</span>
+          <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
+            {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+          </span>
+        </div>
       </div>
     </div>
   )
@@ -389,7 +409,8 @@ export default function ATHDashboard() {
               <AssetCard key={c.keyId} icon={c.icon} name={c.name} ticker={c.tickerVal}
                 currentPrice={c.currentPrice} referenceHigh={c.referenceHigh} highLabel={c.highLabel}
                 refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
-                drawdownPct={c.drawdownPct} sparkline={c.sparkline} />
+                drawdownPct={c.drawdownPct} sparkline={c.sparkline}
+                ema50={c.ema50} ema200={c.ema200} />
             ))}
           </div>
         </section>
@@ -411,7 +432,8 @@ export default function ATHDashboard() {
             <AssetCard key={s.ticker} icon={s.icon} name={s.name} ticker={s.ticker}
               currentPrice={s.currentPrice} referenceHigh={s.referenceHigh} highLabel={s.highLabel}
               refAth={s.refAth} refAthDate={s.refAthDate} athDate={s.athDate}
-              drawdownPct={s.drawdownPct} sparkline={s.sparkline} />
+              drawdownPct={s.drawdownPct} sparkline={s.sparkline}
+              ema50={s.ema50} ema200={s.ema200} />
           ))}
         </div>
       </section>
