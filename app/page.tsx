@@ -462,6 +462,22 @@ export default function ATHDashboard() {
                 </div>
               ))}
             </div>
+
+            <p className="mt-4 text-sm leading-6 text-text-secondary border-t border-bg-border/30 pt-3">
+              <strong className="text-text-primary">EMA Trend Colors</strong> indicate whether the current price is above or below the EMA:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
+                <span className="h-2 w-2 rounded-full bg-accent-green" />
+                <span className="font-mono text-xs text-accent-green font-semibold">Green</span>
+                <span className="font-mono text-[11px] text-text-secondary">Price &ge; EMA (Bullish)</span>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
+                <span className="h-2 w-2 rounded-full bg-accent-red" />
+                <span className="font-mono text-xs text-accent-red font-semibold">Red</span>
+                <span className="font-mono text-[11px] text-text-secondary">Price &lt; EMA (Bearish)</span>
+              </div>
+            </div>
           </div>
           <div className="space-y-2 rounded-xl border border-bg-border bg-bg-base p-4">
             <div className="font-mono text-xs uppercase tracking-widest text-text-muted">Suggested Strategy</div>
