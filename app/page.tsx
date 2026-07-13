@@ -23,6 +23,9 @@ interface AssetBase {
   source: string
   ema50: number | null
   ema200: number | null
+  rsi: number | null
+  dcaMultiplier: number
+  dcaStatus: string
 }
 
 interface CryptoAsset extends AssetBase {
@@ -124,7 +127,24 @@ function FibBar({ drawdownPct }: { drawdownPct: number }) {
   )
 }
 
-function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel, refAth, refAthDate, athDate, drawdownPct, sparkline, ema50, ema200 }: {
+function AssetCard({
+  icon,
+  name,
+  ticker,
+  currentPrice,
+  referenceHigh,
+  highLabel,
+  refAth,
+  refAthDate,
+  athDate,
+  drawdownPct,
+  sparkline,
+  ema50,
+  ema200,
+  rsi,
+  dcaMultiplier,
+  dcaStatus
+}: {
   icon: string
   name: string
   ticker: string
@@ -138,6 +158,9 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
   sparkline: SparklinePoint[]
   ema50: number | null
   ema200: number | null
+  rsi: number | null
+  dcaMultiplier: number
+  dcaStatus: string
 }) {
   const style = getDrawdownStyle(drawdownPct)
   const chartColor = getTrendColor(sparkline)
@@ -191,34 +214,74 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
         <span>ATH</span><span>23.6%</span><span>38.2%</span><span>50%</span><span>61.8%</span><span>78.6%</span>
       </div>
 
-      {/* EMA Section */}
+      {/* EMA, RSI & DCA Section */}
       <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-muted">
         <div className="grid grid-cols-2 gap-x-2">
           <div className="flex justify-between pr-1">
-            <span>EMA 50</span>
+            <span>W.EMA 50</span>
             <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
               {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
               {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
             </span>
           </div>
           <div className="flex justify-between pl-1 border-l border-bg-border/30">
-            <span>EMA 200</span>
+            <span>W.EMA 200</span>
             <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
               {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
               {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
             </span>
           </div>
         </div>
-        {ema50 && ema200 && (
-          <div className="mt-1.5 flex items-center justify-between border-t border-bg-border/10 pt-1 text-[9px] uppercase tracking-wider">
+
+        <div className="mt-1.5 grid grid-cols-2 gap-x-2 border-t border-bg-border/10 pt-1.5">
+          <div className="flex justify-between pr-1">
+            <span>W.RSI (14)</span>
+            <span className={`font-semibold ${rsi && rsi <= 40 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
+              {rsi ? rsi.toFixed(1) : "N/A"}
+            </span>
+          </div>
+          <div className="flex justify-between pl-1 border-l border-bg-border/30">
             <span>Structure</span>
-            {ema50 >= ema200 ? (
-              <span className="font-bold text-accent-green">Golden Cross ▲</span>
+            {ema50 && ema200 ? (
+              ema50 >= ema200 ? (
+                <span className="font-bold text-accent-green">Golden ▲</span>
+              ) : (
+                <span className="font-bold text-accent-red">Death ▼</span>
+              )
             ) : (
-              <span className="font-bold text-accent-red">Death Cross ▼</span>
+              <span>N/A</span>
             )}
           </div>
-        )}
+        </div>
+
+        {/* DCA Multiplier Badge */}
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-bg-base/80 p-1.5 border border-bg-border/50 text-[10px]">
+          <span className="text-text-secondary uppercase text-[9px] tracking-wider">DCA Action</span>
+          <div className="flex items-center gap-1.5">
+            <span className={`font-bold rounded-md px-1.5 py-0.5 text-[10px] ${
+              dcaMultiplier >= 1.7 
+                ? "bg-accent-green/20 text-accent-green border border-accent-green/30" 
+                : dcaMultiplier >= 1.2 
+                ? "bg-accent-blue/20 text-accent-blue border border-accent-blue/30" 
+                : dcaMultiplier >= 0.9 
+                ? "bg-bg-card text-text-primary border border-bg-border" 
+                : "bg-accent-red/20 text-accent-red border border-accent-red/30"
+            }`}>
+              {dcaMultiplier.toFixed(1)}x
+            </span>
+            <span className={`font-semibold text-[9px] uppercase tracking-wider ${
+              dcaMultiplier >= 1.7 
+                ? "text-accent-green" 
+                : dcaMultiplier >= 1.2 
+                ? "text-accent-blue" 
+                : dcaMultiplier >= 0.9 
+                ? "text-text-secondary" 
+                : "text-accent-red"
+            }`}>
+              {dcaStatus}
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -424,7 +487,8 @@ export default function ATHDashboard() {
                 currentPrice={c.currentPrice} referenceHigh={c.referenceHigh} highLabel={c.highLabel}
                 refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
                 drawdownPct={c.drawdownPct} sparkline={c.sparkline}
-                ema50={c.ema50} ema200={c.ema200} />
+                ema50={c.ema50} ema200={c.ema200} rsi={c.rsi}
+                dcaMultiplier={c.dcaMultiplier} dcaStatus={c.dcaStatus} />
             ))}
           </div>
         </section>
@@ -447,7 +511,8 @@ export default function ATHDashboard() {
               currentPrice={s.currentPrice} referenceHigh={s.referenceHigh} highLabel={s.highLabel}
               refAth={s.refAth} refAthDate={s.refAthDate} athDate={s.athDate}
               drawdownPct={s.drawdownPct} sparkline={s.sparkline}
-              ema50={s.ema50} ema200={s.ema200} />
+              ema50={s.ema50} ema200={s.ema200} rsi={s.rsi}
+              dcaMultiplier={s.dcaMultiplier} dcaStatus={s.dcaStatus} />
           ))}
         </div>
       </section>
@@ -456,6 +521,7 @@ export default function ATHDashboard() {
       <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
         <h3 className="font-display text-sm font-bold text-text-primary">How to use this dashboard</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {/* Column 1 */}
           <div className="space-y-2">
             <p className="text-sm leading-6 text-text-secondary">
               <strong className="text-text-primary">Fibonacci levels</strong> measure how far an asset has fallen from its all-time high.
@@ -478,51 +544,115 @@ export default function ATHDashboard() {
             </div>
 
             <p className="mt-4 text-sm leading-6 text-text-secondary border-t border-bg-border/30 pt-3">
-              <strong className="text-text-primary">EMA Trend Colors</strong> indicate whether the current price is above or below the EMA:
+              <strong className="text-text-primary">Weekly EMA Trend</strong> indicates whether the current price is above or below the weekly moving averages:
             </p>
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
                 <span className="h-2 w-2 rounded-full bg-accent-green" />
                 <span className="font-mono text-xs text-accent-green font-semibold">Green ▲</span>
-                <span className="font-mono text-[11px] text-text-secondary">Price &ge; EMA (Bullish)</span>
+                <span className="font-mono text-[11px] text-text-secondary">Price &ge; Weekly EMA (Bullish)</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
                 <span className="h-2 w-2 rounded-full bg-accent-red" />
                 <span className="font-mono text-xs text-accent-red font-semibold">Red ▼</span>
-                <span className="font-mono text-[11px] text-text-secondary">Price &lt; EMA (Bearish)</span>
+                <span className="font-mono text-[11px] text-text-secondary">Price &lt; Weekly EMA (Bearish)</span>
               </div>
             </div>
 
             <p className="mt-3 text-sm leading-6 text-text-secondary">
-              <strong className="text-text-primary">Market Structure (Cross)</strong> signals long-term momentum:
+              <strong className="text-text-primary">Weekly RSI (14)</strong> measures macro market momentum & psychology:
             </p>
             <div className="flex flex-wrap gap-2">
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
-                <span className="font-mono text-xs text-accent-green font-bold">Golden Cross ▲</span>
-                <span className="font-mono text-[11px] text-text-secondary">EMA 50 &ge; EMA 200 (Uptrend)</span>
+                <span className="font-mono text-xs text-accent-green font-bold">&le; 40</span>
+                <span className="font-mono text-[11px] text-text-secondary">Oversold (Extreme fear - Prime DCA)</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
-                <span className="font-mono text-xs text-accent-red font-bold">Death Cross ▼</span>
-                <span className="font-mono text-[11px] text-text-secondary">EMA 50 &lt; EMA 200 (Downtrend)</span>
+                <span className="font-mono text-xs text-accent-red font-bold">&ge; 70</span>
+                <span className="font-mono text-[11px] text-text-secondary">Overbought (Extreme greed - High risk)</span>
               </div>
             </div>
           </div>
-          <div className="space-y-2 rounded-xl border border-bg-border bg-bg-base p-4">
-            <div className="font-mono text-xs uppercase tracking-widest text-text-muted">Suggested Strategy</div>
-            <ul className="space-y-1.5 text-sm leading-6 text-text-secondary">
-              <li>• <strong className="text-accent-green">DCA Start</strong> (38.2–50%): Begin accumulating small positions</li>
-              <li>• <strong className="text-accent-purple">DCA Heavy</strong> (50–61.8%): Increase position size</li>
-              <li>• <strong className="text-accent-red">Accumulate</strong> (61.8%+): Max allocation — these are rare events</li>
-              <li>• Portfolio: 60% sectors + 20% crypto + 20% gold as core</li>
-            </ul>
+
+          {/* Column 2 */}
+          <div className="space-y-4">
+            <div className="rounded-xl border border-bg-border bg-bg-base p-4 space-y-2">
+              <div className="font-mono text-xs uppercase tracking-widest text-text-muted">Suggested Strategy</div>
+              <ul className="space-y-1.5 text-sm leading-6 text-text-secondary">
+                <li>• <strong className="text-accent-green">DCA Start</strong> (38.2–50%): Begin accumulating small positions</li>
+                <li>• <strong className="text-accent-purple">DCA Heavy</strong> (50–61.8%): Increase position size</li>
+                <li>• <strong className="text-accent-red">Accumulate</strong> (61.8%+): Max allocation — these are rare events</li>
+                <li>• Portfolio: 60% sectors + 20% crypto + 20% gold as core</li>
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-bg-border bg-bg-base p-4 space-y-2">
+              <div className="font-mono text-xs uppercase tracking-widest text-text-muted">DCA Action Multiplier</div>
+              <ul className="space-y-1 text-xs leading-6 text-text-secondary">
+                <li>• <strong className="text-accent-green">1.7x - 2.0x</strong>: Max Accumulate (Deep Value, High Margin of Safety)</li>
+                <li>• <strong className="text-accent-blue">1.2x - 1.6x</strong>: Accumulate (Good discount, attractive entry)</li>
+                <li>• <strong className="text-text-primary">0.9x - 1.1x</strong>: Normal DCA (Standard macro buying)</li>
+                <li>• <strong className="text-accent-red">0.5x - 0.8x</strong>: Scale Back (Overbought / Near high, hold cash)</li>
+              </ul>
+            </div>
           </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-bg-border pt-3 text-xs text-text-muted">
-          <span>Crypto via <span className="text-accent-green">CoinGecko</span> · ~60s refresh</span>
+
+        {/* Detailed Thai Guide Section */}
+        <div className="mt-6 border-t border-bg-border/30 pt-4 space-y-3">
+          <h4 className="font-display text-sm font-bold text-text-primary">
+            📖 คู่มือวิเคราะห์กลยุทธ์ DCA รายเดือนสำหรับการสะสมระยะยาว (10 ปี)
+          </h4>
+          <div className="grid gap-4 md:grid-cols-2 text-xs leading-6 text-text-secondary">
+            <div className="space-y-2">
+              <p>
+                <strong className="text-text-primary">1. วิธีนำตัวคูณ DCA (Multiplier) ไปใช้แบ่งไม้ซื้อ:</strong>
+                <br />
+                ตัวคูณ DCA จะช่วยแก้ปัญหาด้านอารมณ์และคำนวณสัดส่วนการลงเงินในแต่ละเดือนให้โดยอัตโนมัติ สมมติว่ามีงบซื้อปกติเดือนละ 10,000 บาท:
+                <br />
+                • หากเจอตัวคูณ <span className="text-accent-red font-semibold">0.5x</span> &rarr; ซื้อเพียง 5,000 บาท (เก็บเงินสดเหลือ 5,000 บาท)
+                <br />
+                • หากเจอตัวคูณ <span className="text-text-primary font-semibold">1.0x</span> &rarr; ซื้อตามงบปกติ 10,000 บาท
+                <br />
+                • หากเจอตัวคูณ <span className="text-accent-blue font-semibold">1.5x</span> &rarr; ซื้อเพิ่มเป็น 15,000 บาท
+                <br />
+                • หากเจอตัวคูณ <span className="text-accent-green font-semibold">2.0x</span> &rarr; ช้อนซื้อสูงสุด 20,000 บาท (นำเงินสดที่เก็บสะสมไว้มาสมทบ)
+              </p>
+              <p>
+                <strong className="text-text-primary">2. การอ่านค่าเทรนด์ผ่าน Weekly EMA 50 / 200:</strong>
+                <br />
+                • ราคาอยู่เหนือเส้น EMA ทั้งสอง: อยู่ในแนวโน้มขาขึ้นระยะยาว (Bullish) ปลอดภัย
+                <br />
+                • ราคาอยู่ต่ำกว่า <span className="text-accent-red font-semibold">W.EMA 200</span>: เป็นโอกาสที่หาได้ยากมากในรอบหลายปี (เช่น วิกฤต Covid หรือตลาดหมีรุนแรง) เหมาะแก่การสะสมน้ำหนักสูงสุดเพื่อถือยาว 10 ปี
+                <br />
+                • <strong className="text-accent-green">Weekly Golden Cross</strong> (EMA 50 &ge; 200): เทรนด์ใหญ่เปลี่ยนเป็นขาขึ้นยาวนานหลายปี
+              </p>
+            </div>
+            <div className="space-y-2">
+              <p>
+                <strong className="text-text-primary">3. การวิเคราะห์รอบจิตวิทยาด้วย Weekly RSI:</strong>
+                <br />
+                การดู RSI รายวันจะเกิดสัญญาณหลอกมากเกินไป แต่ <strong className="text-text-primary">Weekly RSI</strong> จะสะท้อนภาพใหญ่ของปี:
+                <br />
+                • <span className="text-accent-green font-semibold">Weekly RSI &le; 40</span>: ตลาดอยู่ในสภาวะกลัวรุนแรง (Oversold) ในอดีตมักเป็นโซนก้นบึ้งของราคาระดับปี
+                <br />
+                • <span className="text-accent-red font-semibold">Weekly RSI &ge; 70</span>: ตลาดอยู่ในสภาวะโลภจัด (Overbought) มีความเสี่ยงในการย่อตัวรุนแรงสูง ควรลดแรงซื้อลง
+              </p>
+              <p>
+                <strong className="text-text-primary">4. ประโยชน์สูงสุดของ Fibonacci Retracement:</strong>
+                <br />
+                คำนวณจากยอดดอยสูงสุดประวัติศาสตร์ (ATH) ช่วยเตือนไม่ให้เราไล่ราคาเมื่อตลาดทำจุดสูงสุดใหม่ และช่วยยืนยันระดับความคุ้มค่าเมื่อสินทรัพย์ปรับฐานลงมาลึก
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-bg-border/30 pt-3 text-[10px] text-text-muted">
+          <span>Crypto via <span className="text-accent-green">CoinGecko & Yahoo Finance</span> · ~60s refresh</span>
           <span>ETF prices via <span className="text-accent-blue">stockprices.dev</span></span>
-          <span>Sparkline via <span className="text-accent-blue">Yahoo Finance</span></span>
+          <span>Weekly Sparkline & Historical Data via <span className="text-accent-blue">Yahoo Finance (5 Years)</span></span>
           <span>ATH is <span className="text-accent-amber">reference data</span></span>
-          <span>Not financial advice</span>
+          <span>Not financial advice · Optimized for 10-Year Accumulation</span>
         </div>
       </section>
     </div>

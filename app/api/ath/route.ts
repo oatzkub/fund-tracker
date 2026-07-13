@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import {
   SECTOR_ATH_REFERENCE, SECTOR_ICONS, SECTOR_SHORT_NAMES,
-  calcDrawdownPct, getFibPrices, getFibZone, calculateEMA,
+  calcDrawdownPct, getFibPrices, getFibZone, calculateEMA, calculateRSI,
 } from "@/lib/dashboard-data"
 
 export const revalidate = 60
@@ -31,12 +31,6 @@ interface YahooResult {
   indicators?: { quote: { close?: (number | null)[] }[] }
 }
 
-interface YahooChart {
-  chart?: {
-    result?: YahooResult[]
-  }
-}
-
 async function safeFetch<T>(url: string, timeout = 8000): Promise<T | null> {
   try {
     const ctrl = new AbortController()
@@ -57,7 +51,7 @@ function extractSparkline(result: YahooResult): SparklinePoint[] {
   return ts.map((t, i) => ({ t, p: closes[i] ?? 0 })).filter((pt) => pt.p > 0)
 }
 
-/* ---------- Crypto (CoinGecko) ---------- */
+/* ---------- Crypto (CoinGecko for live metadata + Yahoo Finance for history) ---------- */
 
 const CG_HEADERS: Record<string, string> = {
   Accept: "application/json",
@@ -78,31 +72,41 @@ async function fetchCryptoPrices() {
   }
 }
 
-async function fetchCryptoSparkline(id: string): Promise<SparklinePoint[]> {
+async function fetchCryptoWeeklyData(symbol: string) {
   try {
-    const res = await fetch(
-      `https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=365&interval=daily`,
-      { headers: CG_HEADERS, next: { revalidate: 300 } }
-    )
-    if (!res.ok) return []
-    const data: { prices: [number, number][] } = await res.json()
-    return data.prices.map(([t, p]) => ({ t: Math.floor(t / 1000), p }))
+    const ticker = `${symbol}-USD`
+    const data = await safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1wk&range=5y`)
+    const result = data?.chart?.result?.[0]
+    if (!result) return null
+
+    const fullSparkline = extractSparkline(result)
+    const prices = fullSparkline.map((pt) => pt.p)
+    const ema50 = calculateEMA(prices, 50)
+    const ema200 = calculateEMA(prices, 200)
+    const rsi = calculateRSI(prices, 14)
+
+    return {
+      sparkline: fullSparkline.slice(-52), // Last 52 weeks
+      ema50: ema50 ? +ema50.toFixed(2) : null,
+      ema200: ema200 ? +ema200.toFixed(2) : null,
+      rsi: rsi ? +rsi.toFixed(1) : null,
+    }
   } catch {
-    return []
+    return null
   }
 }
 
 /* ---------- ETFs (Yahoo Finance) ---------- */
 
 async function fetchYahooEtf(ticker: string) {
-  const [dailyData, historyData] = await Promise.all([
-    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=2y`),
+  const [weeklyData, historyData] = await Promise.all([
+    safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1wk&range=5y`),
     safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=max`)
   ])
 
-  const dailyResult = dailyData?.chart?.result?.[0]
+  const weeklyResult = weeklyData?.chart?.result?.[0]
   const historyResult = historyData?.chart?.result?.[0]
-  if (!dailyResult?.meta?.regularMarketPrice) return null
+  if (!weeklyResult?.meta?.regularMarketPrice) return null
 
   // Calculate ATH from monthly history using close prices only (Yahoo Finance closes are pre-split adjusted)
   const timestamps: number[] = historyResult?.timestamp ?? []
@@ -126,46 +130,91 @@ async function fetchYahooEtf(ticker: string) {
     ? new Date(athTime * 1000).toISOString().slice(0, 7) // "YYYY-MM"
     : "N/A"
 
-  // Ensure current 52W High from daily data is also counted if it exceeds monthly ATH
-  const fiftyTwoWeekHigh = dailyResult.meta.fiftyTwoWeekHigh ?? dailyResult.meta.regularMarketPrice ?? 0
+  // Ensure current 52W High from weekly data is also counted if it exceeds monthly ATH
+  const fiftyTwoWeekHigh = weeklyResult.meta.fiftyTwoWeekHigh ?? weeklyResult.meta.regularMarketPrice ?? 0
   const finalAth = Math.max(athVal, fiftyTwoWeekHigh)
   const finalAthDate = athDate !== "N/A" ? athDate : "Last 52w"
 
-  const fullSparkline = extractSparkline(dailyResult)
+  const fullSparkline = extractSparkline(weeklyResult)
   const prices = fullSparkline.map((pt) => pt.p)
   const ema50 = calculateEMA(prices, 50)
   const ema200 = calculateEMA(prices, 200)
+  const rsi = calculateRSI(prices, 14)
 
   return {
-    currentPrice: dailyResult.meta.regularMarketPrice,
+    currentPrice: weeklyResult.meta.regularMarketPrice,
     ath: finalAth,
     athDate: finalAthDate,
-    sparkline: fullSparkline.slice(-252),
+    sparkline: fullSparkline.slice(-52), // Return last 52 weeks (1 year of weekly sparkline)
     ema50: ema50 ? +ema50.toFixed(2) : null,
     ema200: ema200 ? +ema200.toFixed(2) : null,
+    rsi: rsi ? +rsi.toFixed(1) : null,
   }
+}
+
+/* ---------- DCA Multiplier Decision Logic ---------- */
+
+function calculateDCAMultiplier(
+  currentPrice: number,
+  drawdownPct: number,
+  ema200: number | null,
+  rsi: number | null
+): { multiplier: number; status: string } {
+  let score = 1.0 // Base Multiplier
+
+  // Rule 1: RSI Overbought/Oversold
+  if (rsi !== null) {
+    if (rsi <= 35) score += 0.5
+    else if (rsi <= 45) score += 0.2
+    else if (rsi >= 70) score -= 0.5
+    else if (rsi >= 65) score -= 0.2
+  }
+
+  // Rule 2: Fibo / Drawdown
+  if (drawdownPct >= 61.8) score += 0.3
+  else if (drawdownPct >= 50.0) score += 0.1
+  else if (drawdownPct <= 15.0) score -= 0.2
+
+  // Rule 3: Weekly EMA 200 Discount
+  if (ema200 !== null && currentPrice < ema200) {
+    score += 0.2
+  }
+
+  // Clamp multiplier between 0.5x and 2.0x
+  const multiplier = Math.max(0.5, Math.min(2.0, +score.toFixed(1)))
+
+  let status = "Normal DCA"
+  if (multiplier >= 1.7) status = "Max Accumulate"
+  else if (multiplier >= 1.2) status = "Accumulate"
+  else if (multiplier < 0.9) status = "Scale Back"
+
+  return { multiplier, status }
 }
 
 /* ---------- Main ---------- */
 
 export async function GET() {
-  // 1. Crypto prices
+  // 1. Live Crypto prices & Metadata
   const cryptoRaw = await fetchCryptoPrices()
   const cryptoCoins: any[] = Array.isArray(cryptoRaw) ? cryptoRaw : []
 
-  // 2. Crypto sparklines (parallel)
-  const cryptoSparklines = await Promise.all(
-    cryptoCoins.map((c) => fetchCryptoSparkline(c.id as string))
+  // 2. Crypto weekly historical charts (parallel)
+  const cryptoWeeklyResults = await Promise.all(
+    cryptoCoins.map((c) => fetchCryptoWeeklyData((c.symbol as string).toUpperCase()))
   )
 
   const cryptos = cryptoCoins.map((coin, idx) => {
     const currentPrice = coin.current_price as number
     const ath = coin.ath as number
     const drawdownPct = calcDrawdownPct(currentPrice, ath)
-    const sparkline = cryptoSparklines[idx]
-    const prices = sparkline.map((pt) => pt.p)
-    const ema50 = calculateEMA(prices, 50)
-    const ema200 = calculateEMA(prices, 200)
+    
+    const weeklyData = cryptoWeeklyResults[idx]
+    const ema50 = weeklyData?.ema50 ?? null
+    const ema200 = weeklyData?.ema200 ?? null
+    const rsi = weeklyData?.rsi ?? null
+    const sparkline = weeklyData?.sparkline ?? []
+
+    const { multiplier, status } = calculateDCAMultiplier(currentPrice, drawdownPct, ema200, rsi)
 
     return {
       id: coin.id,
@@ -180,8 +229,11 @@ export async function GET() {
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(ath),
       sparkline,
-      ema50: ema50 ? +ema50.toFixed(2) : null,
-      ema200: ema200 ? +ema200.toFixed(2) : null,
+      ema50,
+      ema200,
+      rsi,
+      dcaMultiplier: multiplier,
+      dcaStatus: status,
       source: "coingecko",
     }
   })
@@ -198,6 +250,11 @@ export async function GET() {
     const high = yahoo?.ath ?? ref?.ath ?? 0
     const drawdownPct = calcDrawdownPct(currentPrice, high)
     const sparkline = yahoo?.sparkline ?? []
+    const ema50 = yahoo?.ema50 ?? null
+    const ema200 = yahoo?.ema200 ?? null
+    const rsi = yahoo?.rsi ?? null
+
+    const { multiplier, status } = calculateDCAMultiplier(currentPrice, drawdownPct, ema200, rsi)
 
     return {
       ticker,
@@ -213,8 +270,11 @@ export async function GET() {
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(high),
       sparkline,
-      ema50: yahoo?.ema50 ?? null,
-      ema200: yahoo?.ema200 ?? null,
+      ema50,
+      ema200,
+      rsi,
+      dcaMultiplier: multiplier,
+      dcaStatus: status,
       source: yahoo ? "live" : "reference",
     }
   })

@@ -277,3 +277,38 @@ export function calculateEMA(prices: number[], period: number): number | null {
   return ema
 }
 
+export function calculateRSI(prices: number[], period: number = 14): number | null {
+  if (prices.length < period + 1) return null
+
+  let avgGain = 0
+  let avgLoss = 0
+
+  // First RSI value (SMA style)
+  for (let i = 1; i <= period; i++) {
+    const diff = prices[i] - prices[i - 1]
+    if (diff > 0) {
+      avgGain += diff
+    } else {
+      avgLoss += -diff
+    }
+  }
+
+  avgGain /= period
+  avgLoss /= period
+
+  // Subsequent values (Wilder's smoothing)
+  for (let i = period + 1; i < prices.length; i++) {
+    const diff = prices[i] - prices[i - 1]
+    const gain = diff > 0 ? diff : 0
+    const loss = diff < 0 ? -diff : 0
+
+    avgGain = (avgGain * (period - 1) + gain) / period
+    avgLoss = (avgLoss * (period - 1) + loss) / period
+  }
+
+  if (avgLoss === 0) return 100
+  const rs = avgGain / avgLoss
+  return 100 - 100 / (1 + rs)
+}
+
+
