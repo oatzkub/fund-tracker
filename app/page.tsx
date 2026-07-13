@@ -192,19 +192,31 @@ function AssetCard({ icon, name, ticker, currentPrice, referenceHigh, highLabel,
       </div>
 
       {/* EMA Section */}
-      <div className="mt-2.5 grid grid-cols-2 gap-x-2 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-muted">
-        <div className="flex justify-between pr-1">
-          <span>EMA 50</span>
-          <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
-            {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
-          </span>
+      <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-muted">
+        <div className="grid grid-cols-2 gap-x-2">
+          <div className="flex justify-between pr-1">
+            <span>EMA 50</span>
+            <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
+              {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+            </span>
+          </div>
+          <div className="flex justify-between pl-1 border-l border-bg-border/30">
+            <span>EMA 200</span>
+            <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
+              {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+            </span>
+          </div>
         </div>
-        <div className="flex justify-between pl-1 border-l border-bg-border/30">
-          <span>EMA 200</span>
-          <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
-            {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
-          </span>
-        </div>
+        {ema50 && ema200 && (
+          <div className="mt-1.5 flex items-center justify-between border-t border-bg-border/10 pt-1 text-[9px] uppercase tracking-wider">
+            <span>Structure</span>
+            {ema50 >= ema200 ? (
+              <span className="font-bold text-accent-green">Golden Cross</span>
+            ) : (
+              <span className="font-bold text-accent-red">Death Cross</span>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -476,6 +488,20 @@ export default function ATHDashboard() {
                 <span className="h-2 w-2 rounded-full bg-accent-red" />
                 <span className="font-mono text-xs text-accent-red font-semibold">Red</span>
                 <span className="font-mono text-[11px] text-text-secondary">Price &lt; EMA (Bearish)</span>
+              </div>
+            </div>
+
+            <p className="mt-3 text-sm leading-6 text-text-secondary">
+              <strong className="text-text-primary">Market Structure (Cross)</strong> signals long-term momentum:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
+                <span className="font-mono text-xs text-accent-green font-bold">Golden Cross</span>
+                <span className="font-mono text-[11px] text-text-secondary">EMA 50 &ge; EMA 200 (Uptrend)</span>
+              </div>
+              <div className="flex items-center gap-1.5 rounded-lg border border-bg-border bg-bg-base px-2.5 py-1.5">
+                <span className="font-mono text-xs text-accent-red font-bold">Death Cross</span>
+                <span className="font-mono text-[11px] text-text-secondary">EMA 50 &lt; EMA 200 (Downtrend)</span>
               </div>
             </div>
           </div>
