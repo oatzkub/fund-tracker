@@ -26,6 +26,7 @@ interface AssetBase {
   rsi: number | null
   dcaMultiplier: number
   dcaStatus: string
+  marketCap: number
 }
 
 interface CryptoAsset extends AssetBase {
@@ -316,15 +317,11 @@ function StatCard({ label, value, className = "" }: { label: string; value: stri
   )
 }
 
-function SortControls({ value, onChange }: { value: "default" | "drawdown" | "name"; onChange: (val: "default" | "drawdown" | "name") => void }) {
+type SortType = "drawdown" | "dca" | "name" | "marketcap"
+
+function SortControls({ value, onChange }: { value: SortType; onChange: (val: SortType) => void }) {
   return (
     <div className="flex items-center gap-1 rounded-lg bg-bg-base p-0.5 border border-bg-border text-[11px] font-mono">
-      <button
-        onClick={() => onChange("default")}
-        className={`rounded-md px-2 py-0.5 transition-all ${value === "default" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
-      >
-        Default
-      </button>
       <button
         onClick={() => onChange("drawdown")}
         className={`rounded-md px-2 py-0.5 transition-all ${value === "drawdown" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
@@ -332,10 +329,22 @@ function SortControls({ value, onChange }: { value: "default" | "drawdown" | "na
         Drawdown
       </button>
       <button
+        onClick={() => onChange("dca")}
+        className={`rounded-md px-2 py-0.5 transition-all ${value === "dca" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+      >
+        DCA
+      </button>
+      <button
         onClick={() => onChange("name")}
         className={`rounded-md px-2 py-0.5 transition-all ${value === "name" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
       >
         Name
+      </button>
+      <button
+        onClick={() => onChange("marketcap")}
+        className={`rounded-md px-2 py-0.5 transition-all ${value === "marketcap" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+      >
+        Market Cap
       </button>
     </div>
   )
@@ -345,9 +354,9 @@ export default function ATHDashboard() {
   const [data, setData] = useState<ATHResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [cryptoSort, setCryptoSort] = useState<"default" | "drawdown" | "name">("default")
-  const [etfSort, setEtfSort] = useState<"default" | "drawdown" | "name">("default")
-  const [targetSort, setTargetSort] = useState<"default" | "drawdown" | "name">("default")
+  const [cryptoSort, setCryptoSort] = useState<SortType>("drawdown")
+  const [etfSort, setEtfSort] = useState<SortType>("drawdown")
+  const [targetSort, setTargetSort] = useState<SortType>("drawdown")
 
   useEffect(() => {
     let alive = true
@@ -379,8 +388,14 @@ export default function ATHDashboard() {
     if (targetSort === "drawdown") {
       return list.sort((a, b) => b.drawdownPct - a.drawdownPct)
     }
+    if (targetSort === "dca") {
+      return list.sort((a, b) => b.dcaMultiplier - a.dcaMultiplier)
+    }
     if (targetSort === "name") {
       return list.sort((a, b) => a.ticker.localeCompare(b.ticker))
+    }
+    if (targetSort === "marketcap") {
+      return list.sort((a, b) => b.marketCap - a.marketCap)
     }
     return list
   }, [targetAssets, targetSort])
@@ -401,8 +416,14 @@ export default function ATHDashboard() {
     if (cryptoSort === "drawdown") {
       return list.sort((a, b) => b.drawdownPct - a.drawdownPct)
     }
+    if (cryptoSort === "dca") {
+      return list.sort((a, b) => b.dcaMultiplier - a.dcaMultiplier)
+    }
     if (cryptoSort === "name") {
       return list.sort((a, b) => a.tickerVal.localeCompare(b.tickerVal))
+    }
+    if (cryptoSort === "marketcap") {
+      return list.sort((a, b) => b.marketCap - a.marketCap)
     }
     return list
   }, [coreAssets, cryptoSort])
@@ -412,8 +433,14 @@ export default function ATHDashboard() {
     if (etfSort === "drawdown") {
       return list.sort((a, b) => b.drawdownPct - a.drawdownPct)
     }
+    if (etfSort === "dca") {
+      return list.sort((a, b) => b.dcaMultiplier - a.dcaMultiplier)
+    }
     if (etfSort === "name") {
       return list.sort((a, b) => a.ticker.localeCompare(b.ticker))
+    }
+    if (etfSort === "marketcap") {
+      return list.sort((a, b) => b.marketCap - a.marketCap)
     }
     return list
   }, [etfs, etfSort])

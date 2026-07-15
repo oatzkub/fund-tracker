@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import {
   SECTOR_ATH_REFERENCE, SECTOR_ICONS, SECTOR_SHORT_NAMES,
-  TARGET_ICONS, TARGET_DESCRIPTIONS, TARGET_ATH_REFERENCE,
+  TARGET_ICONS, TARGET_DESCRIPTIONS, TARGET_ATH_REFERENCE, STATIC_MARKET_CAPS,
   calcDrawdownPct, getFibPrices, getFibZone, calculateEMA, calculateRSI,
 } from "@/lib/dashboard-data"
 
@@ -238,6 +238,7 @@ export async function GET() {
       dcaMultiplier: multiplier,
       dcaStatus: status,
       source: yahoo ? "live" : "reference",
+      marketCap: STATIC_MARKET_CAPS[ticker] ?? 0,
     }
   })
 
@@ -282,6 +283,7 @@ export async function GET() {
       dcaMultiplier: multiplier,
       dcaStatus: status,
       source: "coingecko",
+      marketCap: (coin.market_cap as number) ?? 0,
     }
   })
 
@@ -323,6 +325,7 @@ export async function GET() {
       dcaMultiplier: multiplier,
       dcaStatus: status,
       source: yahoo ? "live" : "reference",
+      marketCap: STATIC_MARKET_CAPS[ticker] ?? 0,
     }
   })
 
