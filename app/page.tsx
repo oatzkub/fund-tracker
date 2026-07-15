@@ -387,18 +387,11 @@ export default function ATHDashboard() {
 
   const coreAssets = useMemo(() => {
     if (!data) return []
-    const btc = data.cryptos.find((c) => c.symbol === "BTC")
-    const eth = data.cryptos.find((c) => c.symbol === "ETH")
-    const sol = data.cryptos.find((c) => c.symbol === "SOL")
-    const bnb = data.cryptos.find((c) => c.symbol === "BNB")
+    const list = data.cryptos.map((c) => ({ ...c, keyId: c.id, tickerVal: c.symbol }))
     const gld = data.sectors.find((s) => s.ticker === "GLDM")
-
-    const list = []
-    if (btc) list.push({ ...btc, keyId: btc.id, tickerVal: btc.symbol })
-    if (eth) list.push({ ...eth, keyId: eth.id, tickerVal: eth.symbol })
-    if (bnb) list.push({ ...bnb, keyId: bnb.id, tickerVal: bnb.symbol })
-    if (sol) list.push({ ...sol, keyId: sol.id, tickerVal: sol.symbol })
-    if (gld) list.push({ ...gld, keyId: gld.ticker, tickerVal: gld.ticker })
+    if (gld) {
+      list.push({ ...gld, keyId: gld.ticker, tickerVal: gld.ticker } as any)
+    }
     return list
   }, [data])
   const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLDM") ?? [], [data])
