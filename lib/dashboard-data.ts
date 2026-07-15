@@ -148,6 +148,7 @@ export const SECTOR_ICONS: Record<string, string> = {
   JXI:  "💡",
   REET: "🏘️",
   GLDM: "🥇",
+  "USDTHB=X": "🇹🇭",
 }
 
 export const SECTOR_SHORT_NAMES: Record<string, string> = {
@@ -163,6 +164,7 @@ export const SECTOR_SHORT_NAMES: Record<string, string> = {
   JXI: "Utilities",
   REET: "Real Estate",
   GLDM: "Gold",
+  "USDTHB=X": "USD/THB - อัตราแลกเปลี่ยน",
 }
 
 // Reference 52-week high + approximate current price for each global sector ETF
@@ -180,6 +182,7 @@ export const SECTOR_ATH_REFERENCE: Record<string, { ath: number; athDate: string
   JXI:  { ath: 90.09,  athDate: "2025-07", currentPrice: 85.00 },
   REET: { ath: 28.27,  athDate: "2025-07", currentPrice: 27.80 },
   GLDM: { ath: 109.74, athDate: "2026-02", currentPrice: 81.29 },
+  "USDTHB=X": { ath: 38.46, athDate: "2022-10", currentPrice: 36.20 },
 }
 
 export const ETF_AUM_WEIGHTS: Record<string, number> = {
@@ -378,6 +381,7 @@ export const STATIC_MARKET_CAPS: Record<string, number> = {
   JXI: 5000000000,
   REET: 1200000000,
   GLDM: 8000000000,
+  "USDTHB=X": 0,
 }
 
 

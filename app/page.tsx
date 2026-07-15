@@ -404,12 +404,16 @@ export default function ATHDashboard() {
     if (!data) return []
     const list = data.cryptos.map((c) => ({ ...c, keyId: c.id, tickerVal: c.symbol }))
     const gld = data.sectors.find((s) => s.ticker === "GLDM")
+    const thb = data.sectors.find((s) => s.ticker === "USDTHB=X")
     if (gld) {
       list.push({ ...gld, keyId: gld.ticker, tickerVal: gld.ticker } as any)
     }
+    if (thb) {
+      list.push({ ...thb, keyId: thb.ticker, tickerVal: "USD/THB" } as any)
+    }
     return list
   }, [data])
-  const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLDM") ?? [], [data])
+  const etfs = useMemo(() => data?.sectors.filter((s) => s.ticker !== "GLDM" && s.ticker !== "USDTHB=X") ?? [], [data])
 
   const sortedCoreAssets = useMemo(() => {
     const list = [...coreAssets]
@@ -496,8 +500,8 @@ export default function ATHDashboard() {
           <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">
             <StatCard label="Assets Tracked" value={String(stats.total)} />
             <StatCard label="Target Focus" value={String(stats.targetCount)} />
-            <StatCard label="Crypto" value={String(stats.cryptoCount)} />
-            <StatCard label="Sectors + Gold" value={`${stats.sectorCount} (${liveCount} live)`} />
+            <StatCard label="Crypto & Core" value={String(coreAssets.length)} />
+            <StatCard label="Sector ETFs" value={`${etfs.length} (${liveCount} live)`} />
             <div className={`rounded-xl border border-bg-border ${ddColor.bg} p-3 text-center col-span-2 sm:col-span-1`}>
               <div className="font-mono text-xs uppercase tracking-widest text-text-muted">Avg Drawdown</div>
               <div className={`mt-1 font-display text-xl font-bold ${ddColor.text}`}>
@@ -554,7 +558,7 @@ export default function ATHDashboard() {
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-lg font-bold text-text-primary">Crypto & Gold</h2>
+              <h2 className="font-display text-lg font-bold text-text-primary">Crypto & Gold & Forex</h2>
               <span className="rounded bg-accent-green/10 px-1.5 py-0.5 font-mono text-xs text-accent-green">Live</span>
             </div>
             <SortControls value={cryptoSort} onChange={setCryptoSort} />

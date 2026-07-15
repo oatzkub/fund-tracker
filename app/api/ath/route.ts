@@ -18,7 +18,7 @@ const COIN_ICONS: Record<string, string> = {
   astar: "✶",
 }
 
-const ETF_TICKERS = ["IXN", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM"]
+const ETF_TICKERS = ["IXN", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM", "USDTHB=X"]
 const TARGET_TICKERS = ["AAPL", "GOOG", "TSM", "AMD", "VOO", "QQQM", "SMH", "AVUV", "SCHD", "VXUS", "VWO"]
 
 interface SparklinePoint {
