@@ -237,12 +237,6 @@ function AssetCard({
           </span>
         </div>
         <div className="flex justify-between">
-          <span>W.RSI (14)</span>
-          <span className={`font-semibold ${rsi && rsi <= 45 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
-            {rsi ? rsi.toFixed(1) : "N/A"}
-          </span>
-        </div>
-        <div className="flex justify-between">
           <span>Structure</span>
           {ema50 && ema200 ? (
             ema50 >= ema200 ? (
@@ -253,6 +247,12 @@ function AssetCard({
           ) : (
             <span className="text-text-muted">N/A</span>
           )}
+        </div>
+        <div className="flex justify-between">
+          <span>W.RSI (14)</span>
+          <span className={`font-semibold ${rsi && rsi <= 45 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
+            {rsi ? rsi.toFixed(1) : "N/A"}
+          </span>
         </div>
 
         {/* DCA Multiplier Badge */}
