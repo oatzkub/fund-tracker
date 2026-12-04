@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 import { SECTOR_ICONS, SECTOR_SHORT_NAMES, getDrawdownStyle, ETF_AUM_WEIGHTS } from "@/lib/dashboard-data"
+import MarketStatus from "@/components/market-status"
 
 interface SparklinePoint { t: number; p: number }
 
@@ -19,6 +20,7 @@ interface SectorData {
 
 interface ATHResponse {
   sectors: SectorData[]
+  warnings?: string[]
   updatedAt: string
 }
 
@@ -189,6 +191,14 @@ export default function RotationPage() {
               Updated: {data?.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "…"}
               {" · "}{data ? `${data.sectors.filter((s) => s.source === "live").length} live / ${data.sectors.filter((s) => s.source === "reference").length} reference` : ""} · Refreshes every 2 min
             </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <MarketStatus />
+            </div>
+            {data?.warnings?.map((w) => (
+              <div key={w} className="mt-3 rounded-xl border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 font-mono text-xs text-accent-amber">
+                ⚠️ {w}
+              </div>
+            ))}
           </div>
         </div>
       </section>

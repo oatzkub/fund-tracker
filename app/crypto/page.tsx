@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { calculateTrailingStop, TRACKED_COINS, type CoinId, type CoinPrice, type OHLCData } from "@/lib/coingecko"
+import MarketStatus from "@/components/market-status"
 import { fmtPct, fmtUSD } from "@/lib/utils"
 
 const COINS: Array<(typeof TRACKED_COINS)[CoinId]> = Object.values(TRACKED_COINS)
@@ -20,6 +21,10 @@ export default function CryptoPage() {
   const [loadingPrices, setLoadingPrices] = useState(true)
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // History failure is kept separate from price failure: if OHLC/history
+  // for one coin is unavailable, prices still show and only that coin's
+  // trailing stop is marked unavailable.
+  const [historyError, setHistoryError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -56,7 +61,8 @@ export default function CryptoPage() {
     const loadHistory = async () => {
       try {
         setLoadingHistory(true)
-        setError(null)
+        setHistoryError(null)
+        setHistory(null)
         const response = await fetch(`/api/crypto/history/${selected}`, { cache: "no-store" })
         if (!response.ok) throw new Error(`History request failed (${response.status})`)
         const payload: PriceHistoryResponse = await response.json()
@@ -64,7 +70,7 @@ export default function CryptoPage() {
         setHistory(payload)
       } catch (err) {
         if (!alive) return
-        setError(err instanceof Error ? err.message : "Failed to load history")
+        setHistoryError(err instanceof Error ? err.message : "Failed to load history")
       } finally {
         if (alive) setLoadingHistory(false)
       }
@@ -88,11 +94,15 @@ export default function CryptoPage() {
       <div>
         <h1 className="font-display text-3xl font-bold text-text-primary">Crypto Trailing Stop</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Monitor BTC, ETH, SOL, and BNB with a simple local-high trailing stop rule.
+          Monitor BTC, ETH, SOL, BNB, HYPE, UNI, AAVE and ASTR with a simple local-high trailing stop rule.
         </p>
-        <p className="mt-2 font-mono text-xs text-text-muted">
-          Last updated (CoinGecko): {lastUpdated ? new Date(lastUpdated).toLocaleString("en-US") : "…"} · Refreshes every 60s
-        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <MarketStatus />
+          <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1 font-mono text-xs text-text-muted">
+            Last updated (CoinGecko): {lastUpdated ? new Date(lastUpdated).toLocaleString("en-US") : "…"} · Refreshes every 60s
+          </span>
+        </div>
+        <p className="mt-2 text-xs text-text-muted">Crypto trades 24/7 — the US-market badge above only explains ETF/stock prices.</p>
       </div>
 
       {error ? (
@@ -142,8 +152,10 @@ export default function CryptoPage() {
       ) : loadingHistory ? (
         <div className="flex h-40 items-center justify-center text-text-muted">Loading history...</div>
       ) : !stop ? (
-        <div className="flex h-40 items-center justify-center text-text-muted">
-          Select a coin to view trailing stop levels.
+        <div className="flex h-40 items-center justify-center px-4 text-center text-text-muted">
+          {historyError
+            ? `Trailing stop unavailable for ${selectedCoin.symbol} — history fetch failed (${historyError}). Prices above are still live; try another coin.`
+            : "Select a coin to view trailing stop levels."}
         </div>
       ) : (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -201,7 +213,12 @@ export default function CryptoPage() {
                     </linearGradient>
                   </defs>
                   <XAxis dataKey="date" tick={{ fill: "#555566", fontSize: 10 }} />
-                  <YAxis tick={{ fill: "#555566", fontSize: 10 }} tickFormatter={(value) => `$${(value / 1000).toFixed(0)}K`} />
+                  <YAxis
+                    tick={{ fill: "#555566", fontSize: 10 }}
+                    tickFormatter={(value: number) =>
+                      value < 1 ? `$${value.toFixed(4)}` : value >= 1000 ? `$${(value / 1000).toFixed(0)}K` : `$${value.toFixed(0)}`
+                    }
+                  />
                   <Tooltip
                     contentStyle={{ background: "#111118", border: "1px solid #1e1e2e", borderRadius: 8 }}
                     formatter={(value: number) => [fmtUSD(value), "Price"]}
