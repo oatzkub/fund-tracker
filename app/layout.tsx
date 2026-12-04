@@ -12,6 +12,8 @@ export const metadata: Metadata = {
 
 const NAV = [
   { href: "/", label: "Accumulate", icon: "🎯" },
+  { href: "/funds", label: "Funds", icon: "📊" },
+  { href: "/crypto", label: "Crypto", icon: "₿" },
   { href: "/rotation", label: "Rotation", icon: "🔄" },
 ]
 

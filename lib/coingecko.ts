@@ -1,13 +1,25 @@
-// CoinGecko Free API client (no auth needed)
-// Rate limit: 30 calls/minute on free tier
+// CoinGecko Free API client.
+// Rate limit: 30 calls/minute on free tier (higher with a free demo key:
+// set COINGECKO_API_KEY in Vercel, sent as x-cg-demo-api-key).
+// NOTE: Hyperliquid's CoinGecko id is "hyperliquid" - "hyperliquid-spot"
+// returns no data (404 on OHLC), so do not use that id.
 
 const BASE = "https://api.coingecko.com/api/v3"
+
+const CG_HEADERS: Record<string, string> = {
+  Accept: "application/json",
+  ...(process.env.COINGECKO_API_KEY ? { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY } : {}),
+}
 
 export const TRACKED_COINS = {
   bitcoin:  { id: "bitcoin",  symbol: "BTC", name: "Bitcoin",  color: "#f7931a" },
   ethereum: { id: "ethereum", symbol: "ETH", name: "Ethereum", color: "#627eea" },
   solana:   { id: "solana",   symbol: "SOL", name: "Solana",   color: "#9945ff" },
   binancecoin: { id: "binancecoin", symbol: "BNB", name: "BNB", color: "#f0b90b" },
+  hyperliquid: { id: "hyperliquid", symbol: "HYPE", name: "Hyperliquid", color: "#2dd4bf" },
+  uniswap:  { id: "uniswap",  symbol: "UNI", name: "Uniswap",  color: "#ff007a" },
+  aave:     { id: "aave",     symbol: "AAVE", name: "Aave",     color: "#b6509e" },
+  astar:    { id: "astar",    symbol: "ASTR", name: "Astar",    color: "#f59e0b" },
 } as const
 
 export type CoinId = keyof typeof TRACKED_COINS
@@ -46,7 +58,7 @@ export async function fetchCoinPrices(): Promise<CoinPrice[]> {
   const ids = Object.keys(TRACKED_COINS).join(",")
   const url = `${BASE}/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&per_page=10&page=1&sparkline=false&price_change_percentage=24h`
   
-  const res = await fetch(url, { next: { revalidate: 60 } })
+  const res = await fetch(url, { headers: CG_HEADERS, next: { revalidate: 60 } })
   if (!res.ok) throw new Error(`CoinGecko error: ${res.status}`)
   return res.json()
 }
@@ -55,7 +67,7 @@ export async function fetchCoinPrices(): Promise<CoinPrice[]> {
 // days: 1, 7, 14, 30, 90, 180, 365
 export async function fetchCoinOHLC(coinId: CoinId, days: number = 30): Promise<OHLCData[]> {
   const url = `${BASE}/coins/${coinId}/ohlc?vs_currency=usd&days=${days}`
-  const res = await fetch(url, { next: { revalidate: 300 } })
+  const res = await fetch(url, { headers: CG_HEADERS, next: { revalidate: 300 } })
   if (!res.ok) throw new Error(`CoinGecko OHLC error: ${res.status}`)
   
   const raw: [number, number, number, number, number][] = await res.json()
@@ -68,7 +80,7 @@ export async function fetchCoinOHLC(coinId: CoinId, days: number = 30): Promise<
 // Fetch price history (for chart)
 export async function fetchPriceHistory(coinId: CoinId, days: number = 30): Promise<PricePoint[]> {
   const url = `${BASE}/coins/${coinId}/market_chart?vs_currency=usd&days=${days}&interval=daily`
-  const res = await fetch(url, { next: { revalidate: 300 } })
+  const res = await fetch(url, { headers: CG_HEADERS, next: { revalidate: 300 } })
   if (!res.ok) throw new Error(`CoinGecko history error: ${res.status}`)
   
   const data: { prices: [number, number][] } = await res.json()
