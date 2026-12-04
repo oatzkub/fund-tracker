@@ -3,6 +3,8 @@
 // set COINGECKO_API_KEY in Vercel, sent as x-cg-demo-api-key).
 // NOTE: Hyperliquid's CoinGecko id is "hyperliquid" - "hyperliquid-spot"
 // returns no data (404 on OHLC), so do not use that id.
+// Redeploy trigger (2026-12-04): COINGECKO_API_KEY is set in Vercel
+// (Production) - rebuild so the runtime picks it up. No code change.
 
 const BASE = "https://api.coingecko.com/api/v3"
 
