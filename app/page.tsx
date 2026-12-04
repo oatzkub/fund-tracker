@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 import { FIB_LEVELS, getDrawdownStyle, type FibZone } from "@/lib/dashboard-data"
+import MarketStatus from "@/components/market-status"
 
 interface SparklinePoint {
   t: number
@@ -50,6 +51,7 @@ interface ATHResponse {
   cryptos: CryptoAsset[]
   sectors: SectorAsset[]
   stats: { total: number; avgDrawdown: number; cryptoCount: number; sectorCount: number; targetCount: number }
+  warnings?: string[]
   updatedAt: string
 }
 
@@ -500,6 +502,7 @@ export default function ATHDashboard() {
               Deeper drawdown = better entry for long-term DCA. Gold, crypto, and 11 global sectors covered.
             </p>
             <div className="flex flex-wrap gap-2 font-mono text-xs text-text-muted">
+              <MarketStatus />
               <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">
                 Updated: {data.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "…"}
               </span>
@@ -508,6 +511,11 @@ export default function ATHDashboard() {
               </span>
               <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">Refreshes every 60s</span>
             </div>
+            {data.warnings?.map((w) => (
+              <div key={w} className="mt-3 rounded-xl border border-accent-amber/30 bg-accent-amber/10 px-3 py-2 font-mono text-xs text-accent-amber">
+                ⚠️ {w}
+              </div>
+            ))}
           </div>
           <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">
             <StatCard label="Assets Tracked" value={String(stats.total)} />
