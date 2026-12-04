@@ -25,7 +25,7 @@ interface EtfMapping {
   proxyNote?: string
 }
 
-const ETF_MAP: Record<MorningstarCategory, EtfMapping> = {
+const ETF_MAP: Partial<Record<MorningstarCategory, EtfMapping>> = {
   "EQ-TH":    { ticker: "THD",  name: "iShares MSCI Thailand ETF" },
   "EQ-US":    { ticker: "VOO",  name: "Vanguard S&P 500 ETF" },
   "EQ-TECH":  { ticker: "IXN",  name: "iShares Global Tech ETF" },
@@ -165,11 +165,13 @@ export async function GET(req: Request) {
       let returns: { yearMonth: string; returnPct: number }[] = []
       let source: "yahoo" | "mock" = "mock"
 
-      const closes = await fetchYahooMonthlyCloses(etf.ticker)
-      const realReturns = calculateMonthlyReturns(closes).slice(-months)
-      if (realReturns.length >= 1) {
-        returns = realReturns
-        source = "yahoo"
+      if (etf) {
+        const closes = await fetchYahooMonthlyCloses(etf.ticker)
+        const realReturns = calculateMonthlyReturns(closes).slice(-months)
+        if (realReturns.length >= 1) {
+          returns = realReturns
+          source = "yahoo"
+        }
       }
 
       if (source === "mock") {
@@ -193,10 +195,10 @@ export async function GET(req: Request) {
         rank: 0,
         source,
         fundSymbol,
-        etfTicker: etf.ticker,
-        etfName: etf.name,
-        proxy: etf.proxy ?? false,
-        proxyNote: etf.proxyNote,
+        etfTicker: etf?.ticker ?? "",
+        etfName: etf?.name ?? "",
+        proxy: etf?.proxy ?? false,
+        proxyNote: etf?.proxyNote,
       }
     })
   )
