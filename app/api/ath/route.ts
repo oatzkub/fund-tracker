@@ -4,6 +4,7 @@ import {
   TARGET_ICONS, TARGET_DESCRIPTIONS, TARGET_ATH_REFERENCE, STATIC_MARKET_CAPS,
   calcDrawdownPct, getFibPrices, getFibZone, calculateEMA, calculateRSI,
 } from "@/lib/dashboard-data"
+import { fetchWithRetry } from "@/lib/fetch-retry"
 
 export const revalidate = 60
 
@@ -12,7 +13,7 @@ const COIN_ICONS: Record<string, string> = {
   ethereum: "♦",
   solana: "◎",
   binancecoin: "⬡",
-  "hyperliquid-spot": "💧",
+  hyperliquid: "💧",
   uniswap: "🦄",
   aave: "👻",
   astar: "✶",
@@ -41,7 +42,9 @@ async function safeFetch<T>(url: string, timeout = 8000): Promise<T | null> {
   try {
     const ctrl = new AbortController()
     const id = setTimeout(() => ctrl.abort(), timeout)
-    const res = await fetch(url, { signal: ctrl.signal, next: { revalidate: 60 } })
+    // Up to 3 attempts on 5xx/429/network errors so a single Yahoo blip
+    // does not silently drop an asset to its static reference price.
+    const res = await fetchWithRetry(url, { signal: ctrl.signal, next: { revalidate: 60 } })
     clearTimeout(id)
     if (!res.ok) return null
     return res.json()
@@ -65,9 +68,11 @@ const CG_HEADERS: Record<string, string> = {
 }
 
 async function fetchCryptoPrices() {
-  const ids = "bitcoin,ethereum,solana,binancecoin,hyperliquid-spot,uniswap,aave,astar"
+  // CoinGecko id for Hyperliquid is "hyperliquid" ("hyperliquid-spot"
+  // returns no data), verified live Dec 2026.
+  const ids = "bitcoin,ethereum,solana,binancecoin,hyperliquid,uniswap,aave,astar"
   try {
-    const res = await fetch(
+    const res = await fetchWithRetry(
       `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&per_page=10&page=1&sparkline=false&price_change_percentage=24h,7d`,
       { headers: CG_HEADERS, next: { revalidate: 60 } }
     )
@@ -336,6 +341,18 @@ export async function GET() {
       ? allAssets.reduce((s, a) => s + a.drawdownPct, 0) / allAssets.length
       : 0
 
+  // Visible failure state: the UI shows these instead of silently
+  // keeping old numbers. "reference" assets are the static fallback
+  // prices in lib/dashboard-data, not live data.
+  const warnings: string[] = []
+  if (cryptoCoins.length === 0) {
+    warnings.push("CoinGecko unavailable - crypto prices missing (retried)")
+  }
+  const referenceCount = [...targetAssets, ...sectors].filter((a) => a.source === "reference").length
+  if (referenceCount > 0) {
+    warnings.push(`Yahoo Finance unavailable for ${referenceCount} asset(s) - showing static reference prices`)
+  }
+
   return NextResponse.json({
     targetAssets,
     cryptos,
@@ -347,6 +364,7 @@ export async function GET() {
       sectorCount: sectors.length,
       targetCount: targetAssets.length,
     },
+    warnings,
     updatedAt: new Date().toISOString(),
   })
 }

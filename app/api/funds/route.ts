@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { generateMockReturns } from "@/lib/utils"
 import { CATEGORIES, FUND_MAPPINGS, type MorningstarCategory } from "@/lib/fund-categories"
 import { calculateMonthlyReturns, type NavData } from "@/lib/sec-api"
+import { fetchWithRetry } from "@/lib/fetch-retry"
 
 export const revalidate = 3600 // 1 hour
 
@@ -114,13 +115,12 @@ function calcStats(returns: { yearMonth: string; returnPct: number }[]) {
 // can be reused unchanged. Same chart endpoint as /api/ath.
 async function fetchYahooMonthlyCloses(ticker: string): Promise<NavData[]> {
   try {
-    const ctrl = new AbortController()
-    const id = setTimeout(() => ctrl.abort(), 8000)
-    const res = await fetch(
+    // Up to 3 attempts on 5xx/429/network errors so one Yahoo blip does
+    // not drop a sector to mock data.
+    const res = await fetchWithRetry(
       `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1mo&range=5y`,
-      { signal: ctrl.signal, next: { revalidate: 3600 } }
+      { next: { revalidate: 3600 } }
     )
-    clearTimeout(id)
     if (!res.ok) return []
     const data = await res.json()
     const result = data?.chart?.result?.[0]
@@ -210,10 +210,18 @@ export async function GET(req: Request) {
   // Detect which 2 sectors tend to follow the top sector
   const correlations = computeLeaderFollower(sectorData)
 
+  // Visible failure state: the Funds page shows these instead of
+  // silently presenting mock data as live.
+  const mockSectors = sectorData.filter((s) => s.source === "mock")
+  const warnings: string[] = mockSectors.length > 0
+    ? [`Yahoo Finance unavailable for ${mockSectors.map((s) => s.etfTicker || s.categoryId).join(", ")} - showing mock data for those sectors`]
+    : []
+
   return NextResponse.json({
     sectors: sorted,
     correlations,
     months,
+    warnings,
     updatedAt: new Date().toISOString()
   })
 }

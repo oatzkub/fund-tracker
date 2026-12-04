@@ -9,6 +9,7 @@ import {
   calculateMomentumRaw,
   normalizeRotationScores,
 } from "@/lib/rotation-logic"
+import { fetchWithRetry } from "@/lib/fetch-retry"
 
 validateGlobalSectors()
 
@@ -101,7 +102,9 @@ async function fetchWeeklyAdjusted(symbol: string, requestApiKey?: string | null
 // matching the Alpha Vantage series order expected by calculateMomentumRaw.
 async function fetchYahooWeekly(symbol: string): Promise<WeeklyPoint[] | null> {
   try {
-    const res = await fetch(
+    // Up to 3 attempts on 5xx/429/network errors so one Yahoo blip does
+    // not drop a sector to the static fallback score.
+    const res = await fetchWithRetry(
       `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1wk&range=2y`,
       { next: { revalidate: 3600 } }
     )
