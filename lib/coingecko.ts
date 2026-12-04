@@ -40,6 +40,12 @@ export interface CoinPrice {
   ath_date: string
   ath_change_percentage: number
   last_updated: string
+  // Price source. CoinGecko is primary; "yahoo" means this row came from
+  // the Yahoo Finance fallback (lib/yahoo-crypto.ts) because CoinGecko
+  // failed. When source is "yahoo", `ath` holds the 52-WEEK high, not the
+  // all-time high - see ath_is_52w_high.
+  source?: "coingecko" | "yahoo"
+  ath_is_52w_high?: boolean
 }
 
 export interface OHLCData {
@@ -157,3 +163,4 @@ export function calculateTrailingStop(
     drawdownFromHigh
   }
 }
+

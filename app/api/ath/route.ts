@@ -5,6 +5,7 @@ import {
   calcDrawdownPct, getFibPrices, getFibZone, calculateEMA, calculateRSI,
 } from "@/lib/dashboard-data"
 import { fetchWithRetry } from "@/lib/fetch-retry"
+import { YAHOO_CRYPTO_TICKERS, fetchYahooCryptoPrices } from "@/lib/yahoo-crypto"
 
 export const revalidate = 60
 
@@ -83,9 +84,13 @@ async function fetchCryptoPrices() {
   }
 }
 
-async function fetchCryptoWeeklyData(symbol: string) {
+async function fetchCryptoWeeklyData(coinId: string) {
   try {
-    const ticker = `${symbol}-USD`
+    // Use the verified Yahoo ticker mapping (lib/yahoo-crypto.ts):
+    // plain "UNI-USD" / "HYPE-USD" return Not Found on Yahoo, so the
+    // old `${symbol}-USD` construction silently dropped UNI/HYPE weekly
+    // data (null EMA/RSI/sparkline) for those two coins.
+    const ticker = YAHOO_CRYPTO_TICKERS[coinId as keyof typeof YAHOO_CRYPTO_TICKERS] ?? `${coinId}-USD`
     const data = await safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1wk&range=5y`)
     const result = data?.chart?.result?.[0]
     if (!result) return null
@@ -247,20 +252,37 @@ export async function GET() {
     }
   })
 
-  // 2. Live Crypto prices & Metadata from CoinGecko
+  // 2. Live Crypto prices & Metadata from CoinGecko (primary)
   const cryptoRaw = await fetchCryptoPrices()
-  const cryptoCoins: any[] = Array.isArray(cryptoRaw) ? cryptoRaw : []
+  const cgCoins: any[] = Array.isArray(cryptoRaw) ? cryptoRaw : []
+
+  // Fallback: Yahoo Finance, only for coins CoinGecko did not price.
+  // (All of them when CoinGecko is down from Vercel, or just the missing
+  // ones on a partial response.) Yahoo rows carry source "yahoo" and
+  // their `ath` is the 52-week high, NOT the all-time high - see
+  // lib/yahoo-crypto.ts - so they get highLabel "52W High" below.
+  const cgIds = new Set(cgCoins.map((c) => c.id as string))
+  const yahooCoins: any[] = cgIds.size < 8 ? await fetchYahooCryptoPrices() : []
+  const yahooFallbackIds = new Set<string>()
+  const cryptoCoins: any[] = [...cgCoins]
+  for (const y of yahooCoins) {
+    if (!cgIds.has(y.id as string)) {
+      cryptoCoins.push(y)
+      yahooFallbackIds.add(y.id as string)
+    }
+  }
 
   // 3. Crypto weekly historical charts (parallel)
   const cryptoWeeklyResults = await Promise.all(
-    cryptoCoins.map((c) => fetchCryptoWeeklyData((c.symbol as string).toUpperCase()))
+    cryptoCoins.map((c) => fetchCryptoWeeklyData(c.id as string))
   )
 
   const cryptos = cryptoCoins.map((coin, idx) => {
     const currentPrice = coin.current_price as number
     const ath = coin.ath as number
     const drawdownPct = calcDrawdownPct(currentPrice, ath)
-    
+    const isYahooFallback = yahooFallbackIds.has(coin.id as string)
+
     const weeklyData = cryptoWeeklyResults[idx]
     const ema50 = weeklyData?.ema50 ?? null
     const ema200 = weeklyData?.ema200 ?? null
@@ -276,8 +298,8 @@ export async function GET() {
       icon: COIN_ICONS[coin.id as string] ?? (coin.symbol as string).toUpperCase(),
       currentPrice,
       referenceHigh: ath,
-      highLabel: "ATH",
-      athDate: ((coin.ath_date as string) ?? "").split("T")[0],
+      highLabel: isYahooFallback ? "52W High" : "ATH",
+      athDate: isYahooFallback ? "Last 52w" : ((coin.ath_date as string) ?? "").split("T")[0],
       drawdownPct: +drawdownPct.toFixed(2),
       fibZone: getFibZone(drawdownPct),
       fibPrices: getFibPrices(ath),
@@ -287,7 +309,7 @@ export async function GET() {
       rsi,
       dcaMultiplier: multiplier,
       dcaStatus: status,
-      source: "coingecko",
+      source: isYahooFallback ? "yahoo" : "coingecko",
       marketCap: (coin.market_cap as number) ?? 0,
     }
   })
@@ -346,7 +368,9 @@ export async function GET() {
   // prices in lib/dashboard-data, not live data.
   const warnings: string[] = []
   if (cryptoCoins.length === 0) {
-    warnings.push("CoinGecko unavailable - crypto prices missing (retried)")
+    warnings.push("CoinGecko and Yahoo Finance both unavailable - crypto prices missing (retried)")
+  } else if (yahooFallbackIds.size > 0) {
+    warnings.push("Crypto prices from Yahoo Finance fallback - CoinGecko unavailable (retried)")
   }
   const referenceCount = [...targetAssets, ...sectors].filter((a) => a.source === "reference").length
   if (referenceCount > 0) {
@@ -368,3 +392,4 @@ export async function GET() {
     updatedAt: new Date().toISOString(),
   })
 }
+

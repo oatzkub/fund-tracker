@@ -11,6 +11,7 @@ const COINS: Array<(typeof TRACKED_COINS)[CoinId]> = Object.values(TRACKED_COINS
 interface PriceHistoryResponse {
   ohlc: OHLCData[]
   prices: { timestamp: number; price: number }[]
+  source?: string
 }
 
 export default function CryptoPage() {
@@ -84,6 +85,9 @@ export default function CryptoPage() {
 
   const selectedCoin = useMemo(() => COINS.find((coin) => coin.id === selected) ?? COINS[0], [selected])
   const selectedPrice = prices.find((coin) => coin.id === selected)
+  // Coins priced by the Yahoo Finance fallback (CoinGecko down) - shown
+  // as a badge, never silently passed off as CoinGecko data.
+  const yahooCount = prices.filter((coin) => coin.source === "yahoo").length
   const stop = useMemo(() => {
     if (!history || !selectedPrice) return null
     return calculateTrailingStop(selected, history.ohlc, selectedPrice.current_price)
@@ -99,8 +103,13 @@ export default function CryptoPage() {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <MarketStatus />
           <span className="rounded-full border border-bg-border bg-bg-base px-2 py-1 font-mono text-xs text-text-muted">
-            Last updated (CoinGecko): {lastUpdated ? new Date(lastUpdated).toLocaleString("en-US") : "…"} · Refreshes every 60s
+            Last updated{yahooCount > 0 ? " (Yahoo fallback)" : " (CoinGecko)"}: {lastUpdated ? new Date(lastUpdated).toLocaleString("en-US") : "…"} · Refreshes every 60s
           </span>
+          {yahooCount > 0 ? (
+            <span className="rounded-full border border-accent-amber/30 bg-accent-amber/10 px-2 py-1 font-mono text-xs text-accent-amber">
+              ⚠️ CoinGecko unavailable — {yahooCount} price{yahooCount > 1 ? "s" : ""} from Yahoo Finance fallback
+            </span>
+          ) : null}
         </div>
         <p className="mt-2 text-xs text-text-muted">Crypto trades 24/7 — the US-market badge above only explains ETF/stock prices.</p>
       </div>
@@ -138,6 +147,9 @@ export default function CryptoPage() {
                   <div className={`mt-1 font-mono text-xs ${current.price_change_percentage_24h >= 0 ? "text-accent-green" : "text-accent-red"}`}>
                     {fmtPct(current.price_change_percentage_24h)} 24h
                   </div>
+                  {current.source === "yahoo" ? (
+                    <div className="mt-1 font-mono text-[10px] uppercase tracking-wider text-accent-amber">Yahoo fallback</div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="mt-3 text-sm text-text-muted">Loading price...</div>
@@ -195,7 +207,14 @@ export default function CryptoPage() {
           </div>
 
           <div className="rounded-2xl border border-bg-border bg-bg-card p-5 lg:col-span-2">
-            <div className="text-xs font-mono uppercase tracking-wider text-text-muted">Price chart</div>
+            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-text-muted">
+              <span>Price chart</span>
+              {history?.source && history.source !== "coingecko" ? (
+                <span className="rounded border border-accent-amber/30 bg-accent-amber/10 px-1.5 py-0.5 text-[10px] normal-case tracking-normal text-accent-amber">
+                  History: Yahoo fallback{history.source === "mixed" ? " (prices only)" : ""}
+                </span>
+              ) : null}
+            </div>
             {loadingHistory ? (
               <div className="flex h-64 items-center justify-center text-text-muted">Loading history...</div>
             ) : (
@@ -257,3 +276,4 @@ export default function CryptoPage() {
     </div>
   )
 }
+

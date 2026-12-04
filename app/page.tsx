@@ -478,6 +478,7 @@ export default function ATHDashboard() {
   const liveCount = etfs.filter((s) => s.source === "live").length
   const allAssets = [...data.targetAssets, ...data.cryptos, ...data.sectors]
   const liveAssets = allAssets.filter((a) => a.source === "live" || a.source === "coingecko").length
+  const yahooAssets = allAssets.filter((a) => a.source === "yahoo").length
   const refAssets = allAssets.filter((a) => a.source === "reference").length
 
   return (
@@ -507,7 +508,7 @@ export default function ATHDashboard() {
                 Updated: {data.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "…"}
               </span>
               <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">
-                Sources: {liveAssets} live · {refAssets} reference
+                Sources: {liveAssets} live{yahooAssets > 0 ? ` · ${yahooAssets} yahoo` : ""} · {refAssets} reference
               </span>
               <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">Refreshes every 60s</span>
             </div>
@@ -771,3 +772,4 @@ export default function ATHDashboard() {
     </div>
   )
 }
+
