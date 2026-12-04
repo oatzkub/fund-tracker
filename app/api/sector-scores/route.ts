@@ -37,11 +37,11 @@ type SectorScoreResponseItem = {
   rotationScore: number
   leadMonths: number
   countdownMonths: number
-  source: "alphavantage" | "fallback"
+  source: "alphavantage" | "yahoo" | "fallback"
   historyPoints: number
 }
 
-type RequestSource = "temporary" | "env" | "fallback"
+type RequestSource = "temporary" | "env" | "yahoo" | "fallback"
 
 type RangeKey = "6m" | "1y" | "2y"
 
@@ -95,6 +95,32 @@ async function fetchWeeklyAdjusted(symbol: string, requestApiKey?: string | null
     .sort((a, b) => b.date.localeCompare(a.date))
 
   return entries.length > 0 ? entries : null
+}
+
+// Yahoo Finance weekly closes (no API key needed). Returns newest-first,
+// matching the Alpha Vantage series order expected by calculateMomentumRaw.
+async function fetchYahooWeekly(symbol: string): Promise<WeeklyPoint[] | null> {
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1wk&range=2y`,
+      { next: { revalidate: 3600 } }
+    )
+    if (!res.ok) return null
+    const data = await res.json() as { chart?: { result?: { timestamp?: number[]; indicators?: { quote?: { close?: (number | null)[] }[] } }[] } }
+    const result = data?.chart?.result?.[0]
+    const timestamps = result?.timestamp ?? []
+    const closes = result?.indicators?.quote?.[0]?.close ?? []
+    const points = timestamps
+      .map((t, i) => ({
+        date: new Date(t * 1000).toISOString().slice(0, 10),
+        adjustedClose: closes[i] ?? 0,
+      }))
+      .filter((point) => Number.isFinite(point.adjustedClose) && point.adjustedClose > 0)
+      .sort((a, b) => b.date.localeCompare(a.date))
+    return points.length > 0 ? points : null
+  } catch {
+    return null
+  }
 }
 
 function toMonthlySeries(history: WeeklyPoint[]) {
@@ -179,20 +205,28 @@ export async function GET(req: Request) {
     const range = (url.searchParams.get("range") as RangeKey) || "1y"
     const lookbackWeeks = RANGE_TO_WEEKS[range] ?? RANGE_TO_WEEKS["1y"]
     const requestApiKey = req.headers.get("x-alphavantage-api-key")?.trim() || null
-    const requestSource: RequestSource = requestApiKey
-      ? "temporary"
-      : process.env.ALPHAVANTAGE_API_KEY
-        ? "env"
-        : "fallback"
+    // Alpha Vantage is used only when a key is supplied (one-time header or env).
+    // Otherwise Yahoo Finance weekly closes are the primary source - no key needed.
+    const useAlphaVantage = Boolean(requestApiKey || process.env.ALPHAVANTAGE_API_KEY)
 
     const histories = await Promise.all(
       GLOBAL_SECTORS.map(async (item) => ({
         ...item,
-        history: await fetchWeeklyAdjusted(item.ticker, requestApiKey),
+        history: useAlphaVantage
+          ? await fetchWeeklyAdjusted(item.ticker, requestApiKey)
+          : await fetchYahooWeekly(item.ticker),
       })),
     )
 
     const hasLiveData = histories.some((item) => item.history && item.history.length > 0)
+    const liveSource: "alphavantage" | "yahoo" = useAlphaVantage ? "alphavantage" : "yahoo"
+    const requestSource: RequestSource = hasLiveData
+      ? useAlphaVantage
+        ? requestApiKey ? "temporary" : "env"
+        : "yahoo"
+      : useAlphaVantage
+        ? requestApiKey ? "temporary" : "env"
+        : "fallback"
 
     const rawItems = histories.map((item) => ({
       ...item,
@@ -217,13 +251,13 @@ export async function GET(req: Request) {
       rotationScore: item.rotationScore,
       leadMonths: estimateLeadMonths(item.role, item.rotationScore),
       countdownMonths: leader ? estimateCountdownMonths(index, leader.rotationScore, item.rotationScore) : index + 1,
-      source: hasLiveData && item.history ? "alphavantage" : "fallback",
+      source: hasLiveData && item.history ? liveSource : "fallback",
       historyPoints: item.historyPoints,
     }))
 
     return NextResponse.json({
       sectors,
-      source: hasLiveData ? "alphavantage" : "fallback",
+      source: hasLiveData ? liveSource : "fallback",
       authSource: requestSource,
       range,
       lookbackWeeks,
@@ -234,12 +268,12 @@ export async function GET(req: Request) {
           ? "Scores are derived from weekly adjusted historical ETF data using a one-time request key."
           : requestSource === "env"
             ? "Scores are derived from weekly adjusted historical ETF data using the configured environment key."
-            : "Scores are derived from weekly adjusted historical ETF data."
+            : "Scores are derived from weekly Yahoo Finance ETF history (no API key needed)."
         : requestSource === "temporary"
           ? "The one-time request key was sent, but live historical data is still unavailable right now, so the page is using fallback scores."
           : requestSource === "env"
             ? "The configured environment key was sent, but live historical data is still unavailable right now, so the page is using fallback scores."
-            : "Historical data is unavailable, so the page is using a fallback heuristic until an API key is provided.",
+            : "Live historical data is unavailable right now, so the page is using fallback scores.",
     })
   } catch (error) {
     return NextResponse.json(

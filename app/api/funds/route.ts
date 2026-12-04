@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { generateMockReturns } from "@/lib/utils"
-import { CATEGORIES, type MorningstarCategory } from "@/lib/fund-categories"
+import { CATEGORIES, FUND_MAPPINGS, type MorningstarCategory } from "@/lib/fund-categories"
+import { calculateMonthlyReturns, fetchFundNAV } from "@/lib/sec-api"
 
 export const revalidate = 3600 // 1 hour
 
@@ -40,6 +41,7 @@ export interface SectorData {
   lastMonthReturn: number
   rank: number
   source: "sec" | "mock"
+  fundSymbol?: string
 }
 
 function calcStats(returns: { yearMonth: string; returnPct: number }[]) {
@@ -71,30 +73,48 @@ export async function GET(req: Request) {
     "EQ-CHINA", "EQ-ASIA", "GOLD", "REIT-TH"
   ]
 
-  const sectorData: SectorData[] = []
+  // Representative fund per category (first mapping) - real SEC NAV when available.
+  const sectorData: SectorData[] = await Promise.all(
+    mainSectors.map(async (catId) => {
+      const cat = CATEGORIES[catId]
+      const fundSymbol = FUND_MAPPINGS.find((f) => f.category === catId)?.symbol
+      let returns: { yearMonth: string; returnPct: number }[] = []
+      let source: "sec" | "mock" = "mock"
 
-  for (const catId of mainSectors) {
-    const cat = CATEGORIES[catId]
-    const { seed, bias } = SECTOR_SEEDS[catId]
-    const returns = generateMockReturns(seed, months, bias)
-    const stats = calcStats(returns)
+      if (fundSymbol) {
+        // Fetch one extra month so monthly returns cover the requested window.
+        const nav = await fetchFundNAV(fundSymbol, months + 1)
+        const realReturns = calculateMonthlyReturns(nav).slice(-months)
+        if (realReturns.length >= 1) {
+          returns = realReturns
+          source = "sec"
+        }
+      }
 
-    sectorData.push({
-      categoryId: catId,
-      categoryNameTH: cat.nameTH,
-      categoryNameEN: cat.nameEN,
-      color: cat.color,
-      icon: cat.icon,
-      monthlyReturns: returns,
-      avgReturn: parseFloat(stats.avg.toFixed(2)),
-      winRate: parseFloat(stats.winRate.toFixed(1)),
-      maxConsecMonths: stats.maxStreak,
-      currentStreak: stats.curStreak,
-      lastMonthReturn: returns[returns.length - 1]?.returnPct ?? 0,
-      rank: 0,
-      source: "mock"
+      if (source === "mock") {
+        const { seed, bias } = SECTOR_SEEDS[catId]
+        returns = generateMockReturns(seed, months, bias)
+      }
+
+      const stats = calcStats(returns)
+      return {
+        categoryId: catId,
+        categoryNameTH: cat.nameTH,
+        categoryNameEN: cat.nameEN,
+        color: cat.color,
+        icon: cat.icon,
+        monthlyReturns: returns,
+        avgReturn: parseFloat(stats.avg.toFixed(2)),
+        winRate: parseFloat(stats.winRate.toFixed(1)),
+        maxConsecMonths: stats.maxStreak,
+        currentStreak: stats.curStreak,
+        lastMonthReturn: returns[returns.length - 1]?.returnPct ?? 0,
+        rank: 0,
+        source,
+        fundSymbol,
+      }
     })
-  }
+  )
 
   // Rank by last month return
   const sorted = [...sectorData].sort((a, b) => b.lastMonthReturn - a.lastMonthReturn)

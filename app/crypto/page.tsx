@@ -14,6 +14,7 @@ interface PriceHistoryResponse {
 
 export default function CryptoPage() {
   const [prices, setPrices] = useState<CoinPrice[]>([])
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null)
   const [selected, setSelected] = useState<CoinId>("bitcoin")
   const [history, setHistory] = useState<PriceHistoryResponse | null>(null)
   const [loadingPrices, setLoadingPrices] = useState(true)
@@ -26,11 +27,12 @@ export default function CryptoPage() {
     const loadPrices = async () => {
       try {
         setError(null)
-        const response = await fetch("/api/crypto/prices")
+        const response = await fetch("/api/crypto/prices", { cache: "no-store" })
         if (!response.ok) throw new Error(`Price request failed (${response.status})`)
         const payload = await response.json()
         if (!alive) return
         setPrices(payload)
+        setLastUpdated(Array.isArray(payload) && payload[0]?.last_updated ? String(payload[0].last_updated) : null)
       } catch (err) {
         if (!alive) return
         setError(err instanceof Error ? err.message : "Failed to load prices")
@@ -55,7 +57,7 @@ export default function CryptoPage() {
       try {
         setLoadingHistory(true)
         setError(null)
-        const response = await fetch(`/api/crypto/history/${selected}`)
+        const response = await fetch(`/api/crypto/history/${selected}`, { cache: "no-store" })
         if (!response.ok) throw new Error(`History request failed (${response.status})`)
         const payload: PriceHistoryResponse = await response.json()
         if (!alive) return
@@ -87,6 +89,9 @@ export default function CryptoPage() {
         <h1 className="font-display text-3xl font-bold text-text-primary">Crypto Trailing Stop</h1>
         <p className="mt-1 text-sm text-text-secondary">
           Monitor BTC, ETH, SOL, and BNB with a simple local-high trailing stop rule.
+        </p>
+        <p className="mt-2 font-mono text-xs text-text-muted">
+          Last updated (CoinGecko): {lastUpdated ? new Date(lastUpdated).toLocaleString("en-US") : "…"} · Refreshes every 60s
         </p>
       </div>
 

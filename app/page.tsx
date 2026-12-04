@@ -361,7 +361,7 @@ export default function ATHDashboard() {
   useEffect(() => {
     let alive = true
     const load = () => {
-      fetch("/api/ath")
+      fetch("/api/ath", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
         .then((d) => { if (alive) setData(d) })
         .catch((e) => { if (alive) setError(String(e)) })
@@ -474,6 +474,9 @@ export default function ATHDashboard() {
   const { cryptos, stats } = data
   const ddColor = getDrawdownStyle(stats.avgDrawdown)
   const liveCount = etfs.filter((s) => s.source === "live").length
+  const allAssets = [...data.targetAssets, ...data.cryptos, ...data.sectors]
+  const liveAssets = allAssets.filter((a) => a.source === "live" || a.source === "coingecko").length
+  const refAssets = allAssets.filter((a) => a.source === "reference").length
 
   return (
     <div className="space-y-8">
@@ -496,6 +499,15 @@ export default function ATHDashboard() {
               Open periodically to check if assets have pulled back to key Fibonacci levels.
               Deeper drawdown = better entry for long-term DCA. Gold, crypto, and 11 global sectors covered.
             </p>
+            <div className="flex flex-wrap gap-2 font-mono text-xs text-text-muted">
+              <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">
+                Updated: {data.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "…"}
+              </span>
+              <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">
+                Sources: {liveAssets} live · {refAssets} reference
+              </span>
+              <span className="rounded-full border border-bg-border bg-bg-base/70 px-2 py-1">Refreshes every 60s</span>
+            </div>
           </div>
           <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">
             <StatCard label="Assets Tracked" value={String(stats.total)} />
@@ -742,7 +754,7 @@ export default function ATHDashboard() {
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-bg-border/30 pt-3 text-[10px] text-text-muted">
           <span>Crypto via <span className="text-accent-green">CoinGecko & Yahoo Finance</span> · ~60s refresh</span>
-          <span>ETF prices via <span className="text-accent-blue">stockprices.dev</span></span>
+          <span>ETF prices via <span className="text-accent-blue">Yahoo Finance</span></span>
           <span>Weekly Sparkline & Historical Data via <span className="text-accent-blue">Yahoo Finance (5 Years)</span></span>
           <span>ATH is <span className="text-accent-amber">reference data</span></span>
           <span>Not financial advice · Optimized for 10-Year Accumulation</span>

@@ -112,7 +112,7 @@ export default function RotationPage() {
   useEffect(() => {
     let alive = true
     const load = () => {
-      fetch("/api/ath")
+      fetch("/api/ath", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (alive) setData(d) })
         .catch(() => {})
@@ -184,6 +184,10 @@ export default function RotationPage() {
             <p className="mt-2 text-sm leading-6 text-text-secondary">
               Visual guide to the economic cycle. Sectors rotate through Recovery → Expansion → Peak → Recession.
               Identify where we are now and which sectors to accumulate.
+            </p>
+            <p className="mt-2 font-mono text-xs text-text-muted">
+              Updated: {data?.updatedAt ? new Date(data.updatedAt).toLocaleString("en-US") : "…"}
+              {" · "}{data ? `${data.sectors.filter((s) => s.source === "live").length} live / ${data.sectors.filter((s) => s.source === "reference").length} reference` : ""} · Refreshes every 2 min
             </p>
           </div>
         </div>

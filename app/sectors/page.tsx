@@ -14,7 +14,7 @@ type ScoreSector = GlobalSectorItem & {
   rotationScore: number
   leadMonths: number
   countdownMonths: number
-  source: "alphavantage" | "fallback"
+  source: "alphavantage" | "yahoo" | "fallback"
   historyPoints: number
 }
 
@@ -28,8 +28,8 @@ type TimelineSector = {
 
 type SectorScorePayload = {
   sectors: ScoreSector[]
-  source: "alphavantage" | "fallback"
-  authSource: "temporary" | "env" | "fallback"
+  source: "alphavantage" | "yahoo" | "fallback"
+  authSource: "temporary" | "env" | "yahoo" | "fallback"
   range: "6m" | "1y" | "2y"
   lookbackWeeks: number
   timeline: TimelineSector[]
@@ -175,6 +175,7 @@ export default function SectorsPage() {
     if (!data?.authSource) return "Waiting for data"
     if (data.authSource === "temporary") return "Used one-time request key"
     if (data.authSource === "env") return "Used `.env.local` key"
+    if (data.authSource === "yahoo") return "Yahoo Finance weekly data (no key needed)"
     return "Using deterministic fallback"
   }, [data])
 
@@ -336,9 +337,9 @@ export default function SectorsPage() {
                   {leaderLeadMonths > 0 ? `${leaderLeadMonths} mo` : "-"}
                 </div>
                 <div className="mt-1 text-xs text-text-muted">
-                  {data?.source === "alphavantage"
-                    ? "Computed from weekly adjusted history"
-                    : "Fallback heuristic until API key is configured"}
+                  {data?.source === "alphavantage" || data?.source === "yahoo"
+                    ? "Computed from weekly history"
+                    : "Fallback heuristic until live data is available"}
                 </div>
               </div>
             </div>

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-export const revalidate = 60 // 1 minute cache
+export const dynamic = "force-dynamic" // always fetch fresh CoinGecko prices; CDN cache is disabled in vercel.json
 
 export async function GET() {
   try {
@@ -14,7 +14,7 @@ export async function GET() {
           ? { "x-cg-demo-api-key": process.env.COINGECKO_API_KEY }
           : {})
       },
-      next: { revalidate: 60 }
+      cache: "no-store" 
     })
     
     if (!res.ok) {

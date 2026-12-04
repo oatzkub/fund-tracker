@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 
-export const revalidate = 300 // 5 minutes
+export const revalidate = 60 // 1 minute
 
 export async function GET(
   _req: Request,
@@ -16,7 +16,7 @@ export async function GET(
   try {
     // Fetch OHLC (90 days for local high detection)
     const ohlcUrl = `https://api.coingecko.com/api/v3/coins/${coin}/ohlc?vs_currency=usd&days=90`
-    const ohlcRes = await fetch(ohlcUrl, { next: { revalidate: 300 } })
+    const ohlcRes = await fetch(ohlcUrl, { next: { revalidate: 60 } })
     
     if (!ohlcRes.ok) {
       return NextResponse.json({ error: "OHLC fetch failed" }, { status: 503 })
@@ -30,7 +30,7 @@ export async function GET(
     
     // Fetch 30d price history for chart
     const histUrl = `https://api.coingecko.com/api/v3/coins/${coin}/market_chart?vs_currency=usd&days=30&interval=daily`
-    const histRes = await fetch(histUrl, { next: { revalidate: 300 } })
+    const histRes = await fetch(histUrl, { next: { revalidate: 60 } })
     const histData = histRes.ok ? await histRes.json() : { prices: [] }
     
     const prices = (histData.prices as [number, number][]).map(([ts, price]) => ({
