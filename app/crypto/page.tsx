@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { calculateTrailingStop, TRACKED_COINS, type CoinId, type CoinPrice, type OHLCData } from "@/lib/coins"
+import { nearestSupportKey, supportLabel } from "@/lib/dashboard-data"
 import MarketStatus from "@/components/market-status"
 import { fmtPct, fmtUSD } from "@/lib/utils"
 
@@ -12,6 +13,15 @@ interface PriceHistoryResponse {
   ohlc: OHLCData[]
   prices: { timestamp: number; price: number }[]
   source?: string
+}
+
+// Long-term support levels from /api/ath (weekly EMA 50/200, 5y volume
+// POC, weekly RSI) - same data the home page cards show.
+interface AthLevels {
+  ema50: number | null
+  ema200: number | null
+  poc: { price: number } | null
+  rsi: number | null
 }
 
 export default function CryptoPage() {
@@ -26,6 +36,30 @@ export default function CryptoPage() {
   // for one coin is unavailable, prices still show and only that coin's
   // trailing stop is marked unavailable.
   const [historyError, setHistoryError] = useState<string | null>(null)
+  // Long-term supports, fetched once from /api/ath. A failure here only
+  // hides the support rows - prices and trailing stops keep working.
+  const [athLevels, setAthLevels] = useState<Record<string, AthLevels>>({})
+
+  useEffect(() => {
+    let alive = true
+    fetch("/api/ath", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((d) => {
+        if (!alive) return
+        const map: Record<string, AthLevels> = {}
+        for (const c of d.cryptos ?? []) {
+          map[c.id] = {
+            ema50: c.ema50 ?? null,
+            ema200: c.ema200 ?? null,
+            poc: c.poc ?? null,
+            rsi: c.rsi ?? null,
+          }
+        }
+        setAthLevels(map)
+      })
+      .catch(() => { /* support rows stay hidden */ })
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     let alive = true
@@ -97,6 +131,7 @@ export default function CryptoPage() {
         <h1 className="font-display text-3xl font-bold text-text-primary">Crypto Trailing Stop</h1>
         <p className="mt-1 text-sm text-text-secondary">
           Monitor BTC, ETH, SOL, BNB and HYPE with a simple local-high trailing stop rule.
+          Each card also shows the long-term supports — weekly EMA 50/200, the 5y volume-profile POC and weekly RSI.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <MarketStatus />
@@ -117,6 +152,19 @@ export default function CryptoPage() {
         {COINS.map((coin) => {
           const current = prices.find((item) => item.id === coin.id)
           const active = selected === coin.id
+          const levels = athLevels[coin.id]
+          // Closest support below the price is marked ใกล้สุด.
+          const nearestKey = current && levels
+            ? nearestSupportKey(current.current_price, [
+                { key: "ema50", price: levels.ema50 },
+                { key: "ema200", price: levels.ema200 },
+                { key: "poc", price: levels.poc?.price ?? null },
+              ])
+            : null
+          const levelColor = (level: number | null) =>
+            current && level != null && current.current_price >= level ? "text-accent-green" : "text-accent-red"
+          const nearestBadge = (key: string) =>
+            nearestKey === key ? <span className="font-semibold text-accent-blue"> · ใกล้สุด</span> : null
 
           return (
             <button
@@ -140,6 +188,44 @@ export default function CryptoPage() {
                   <div className={`mt-1 font-mono text-xs ${current.price_change_percentage_24h >= 0 ? "text-accent-green" : "text-accent-red"}`}>
                     {fmtPct(current.price_change_percentage_24h)} 24h
                   </div>
+                  {levels ? (
+                    <div className="mt-3 space-y-1 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-secondary">
+                      <div className="flex justify-between">
+                        <span>W.EMA 50</span>
+                        <span className={`font-semibold ${levelColor(levels.ema50)}`}>
+                          {levels.ema50 != null ? fmtUSD(levels.ema50) : "N/A"}
+                          {levels.ema50 != null && (current.current_price >= levels.ema50 ? " ▲" : " ▼")}
+                          {levels.ema50 != null ? <span className="font-normal whitespace-nowrap"> · {supportLabel(current.current_price, levels.ema50)}</span> : null}
+                          {levels.ema50 != null ? nearestBadge("ema50") : null}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>W.EMA 200</span>
+                        <span className={`font-semibold ${levelColor(levels.ema200)}`}>
+                          {levels.ema200 != null ? fmtUSD(levels.ema200) : "N/A"}
+                          {levels.ema200 != null && (current.current_price >= levels.ema200 ? " ▲" : " ▼")}
+                          {levels.ema200 != null ? <span className="font-normal whitespace-nowrap"> · {supportLabel(current.current_price, levels.ema200)}</span> : null}
+                          {levels.ema200 != null ? nearestBadge("ema200") : null}
+                        </span>
+                      </div>
+                      {levels.poc ? (
+                        <div className="flex justify-between">
+                          <span>POC 5y</span>
+                          <span className={`font-semibold ${levelColor(levels.poc.price)}`}>
+                            {fmtUSD(levels.poc.price)} <span className="font-normal whitespace-nowrap">· {supportLabel(current.current_price, levels.poc.price)}</span>
+                            {nearestBadge("poc")}
+                          </span>
+                        </div>
+                      ) : null}
+                      <div className="flex justify-between">
+                        <span>W.RSI (14)</span>
+                        <span className={`font-semibold ${levels.rsi != null && levels.rsi <= 45 ? "text-accent-green" : levels.rsi != null && levels.rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
+                          {levels.rsi != null ? levels.rsi.toFixed(1) : "N/A"}
+                          {levels.rsi != null && levels.rsi <= 30 ? <span> · Oversold</span> : levels.rsi != null && levels.rsi <= 40 ? <span className="font-normal text-text-muted"> · ใกล้ Oversold</span> : null}
+                        </span>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="mt-3 text-sm text-text-muted">Loading price...</div>

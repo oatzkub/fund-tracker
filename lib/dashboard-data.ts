@@ -286,6 +286,51 @@ export function computeLongTermLevels(
   return { swingLow, poc }
 }
 
+// Distance from the current price to a support/resistance level, in %.
+// Positive = the level is below the price (support), negative = above
+// it (resistance).
+export function supportDistancePct(currentPrice: number, levelPrice: number): number {
+  return ((currentPrice - levelPrice) / currentPrice) * 100
+}
+
+// "รับ · ห่าง X%" when the level is below the price, "ต้าน · ห่าง X%"
+// when it is above it.
+export function supportLabel(currentPrice: number, levelPrice: number): string {
+  const d = supportDistancePct(currentPrice, levelPrice)
+  return d >= 0 ? `รับ · ห่าง ${d.toFixed(1)}%` : `ต้าน · ห่าง ${Math.abs(d).toFixed(1)}%`
+}
+
+// The nearest support BELOW the current price, among the given levels.
+// Returns the level price and its distance %, or null when every level
+// sits above the price (no support below).
+export function nearestSupport(
+  currentPrice: number,
+  levels: (number | null)[]
+): { price: number; distancePct: number } | null {
+  let best: { price: number; distancePct: number } | null = null
+  for (const level of levels) {
+    if (level == null || level > currentPrice) continue
+    const d = supportDistancePct(currentPrice, level)
+    if (best === null || d < best.distancePct) best = { price: level, distancePct: d }
+  }
+  return best
+}
+
+// Same as nearestSupport, but returns the key of the nearest level so a
+// card can highlight that row (e.g. "ใกล้สุด").
+export function nearestSupportKey(
+  currentPrice: number,
+  levels: { key: string; price: number | null }[]
+): string | null {
+  let best: { key: string; d: number } | null = null
+  for (const level of levels) {
+    if (level.price == null || level.price > currentPrice) continue
+    const d = supportDistancePct(currentPrice, level.price)
+    if (best === null || d < best.d) best = { key: level.key, d }
+  }
+  return best?.key ?? null
+}
+
 export function getDrawdownStyle(drawdownPct: number): { text: string; bg: string; bar: string } {
   if (drawdownPct <= 23.6) return { text: "text-accent-green", bg: "bg-accent-green/10", bar: "bg-accent-green" }
   if (drawdownPct <= 38.2) return { text: "text-accent-amber", bg: "bg-accent-amber/10", bar: "bg-accent-amber" }

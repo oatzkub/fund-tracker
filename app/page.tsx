@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
-import { FIB_LEVELS, getDrawdownStyle, type FibZone } from "@/lib/dashboard-data"
+import {
+  FIB_LEVELS, getDrawdownStyle, nearestSupport, nearestSupportKey,
+  supportLabel, type FibZone,
+} from "@/lib/dashboard-data"
 import MarketStatus from "@/components/market-status"
 
 interface SparklinePoint {
@@ -177,15 +180,20 @@ function AssetCard({
   const style = getDrawdownStyle(drawdownPct)
   const chartColor = getTrendColor(sparkline)
   const zone = getZoneLabel(drawdownPct)
-  // Long-term support distance: a level below the price is support (รับ),
-  // above it is resistance (ต้าน). % is how far the price sits from it.
-  const distLabel = (levelPrice: number) => {
-    const d = ((currentPrice - levelPrice) / currentPrice) * 100
-    return d >= 0 ? `รับ · ห่าง ${d.toFixed(1)}%` : `ต้าน · ห่าง ${Math.abs(d).toFixed(1)}%`
-  }
+  // Long-term supports: EMA 50/200 and the 5y volume-profile POC. A level
+  // below the price is support (รับ, green), above it is resistance
+  // (ต้าน, red). The closest support below the price is marked ใกล้สุด.
+  const distLabel = (levelPrice: number) => supportLabel(currentPrice, levelPrice)
   // Support prices are green, resistance prices are red.
   const levelColor = (levelPrice: number) =>
     currentPrice >= levelPrice ? "text-accent-green" : "text-accent-red"
+  const nearestKey = nearestSupportKey(currentPrice, [
+    { key: "ema50", price: ema50 },
+    { key: "ema200", price: ema200 },
+    { key: "poc", price: poc?.price ?? null },
+  ])
+  const nearestBadge = (key: string) =>
+    nearestKey === key ? <span className="font-semibold text-accent-blue"> · ใกล้สุด</span> : null
   const fmtPrice = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   return (
@@ -244,6 +252,7 @@ function AssetCard({
             {ema50 ? `${fmtPrice(ema50)}` : "N/A"}
             {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
             {ema50 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema50)}</span> : null}
+            {ema50 ? nearestBadge("ema50") : null}
           </span>
         </div>
         <div className="flex justify-between">
@@ -252,13 +261,15 @@ function AssetCard({
             {ema200 ? `${fmtPrice(ema200)}` : "N/A"}
             {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
             {ema200 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema200)}</span> : null}
+            {ema200 ? nearestBadge("ema200") : null}
           </span>
         </div>
         {poc ? (
           <div className="flex justify-between">
-            <span>POC 5y · volume</span>
+            <span>POC 5y</span>
             <span className={`font-semibold ${levelColor(poc.price)}`}>
               {fmtPrice(poc.price)} <span className="font-normal whitespace-nowrap">· {distLabel(poc.price)}</span>
+              {nearestBadge("poc")}
             </span>
           </div>
         ) : null}
@@ -343,7 +354,7 @@ function StatCard({ label, value, className = "" }: { label: string; value: stri
   )
 }
 
-type SortType = "drawdown" | "dca" | "name" | "marketcap"
+type SortType = "drawdown" | "dca" | "name" | "marketcap" | "nearest"
 
 function SortControls({ value, onChange }: { value: SortType; onChange: (val: SortType) => void }) {
   return (
@@ -371,6 +382,12 @@ function SortControls({ value, onChange }: { value: SortType; onChange: (val: So
         className={`rounded-md px-2 py-0.5 transition-all ${value === "marketcap" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
       >
         Market Cap
+      </button>
+      <button
+        onClick={() => onChange("nearest")}
+        className={`rounded-md px-2 py-0.5 transition-all ${value === "nearest" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+      >
+        Nearest Support
       </button>
     </div>
   )
@@ -423,6 +440,13 @@ export default function ATHDashboard() {
     if (targetSort === "marketcap") {
       return list.sort((a, b) => b.marketCap - a.marketCap)
     }
+    if (targetSort === "nearest") {
+      return list.sort((a, b) => {
+        const da = nearestSupport(a.currentPrice, [a.ema50, a.ema200, a.poc?.price ?? null])?.distancePct ?? Infinity
+        const db = nearestSupport(b.currentPrice, [b.ema50, b.ema200, b.poc?.price ?? null])?.distancePct ?? Infinity
+        return da - db
+      })
+    }
     return list
   }, [targetAssets, targetSort])
 
@@ -455,6 +479,13 @@ export default function ATHDashboard() {
     if (cryptoSort === "marketcap") {
       return list.sort((a, b) => b.marketCap - a.marketCap)
     }
+    if (cryptoSort === "nearest") {
+      return list.sort((a, b) => {
+        const da = nearestSupport(a.currentPrice, [a.ema50, a.ema200, a.poc?.price ?? null])?.distancePct ?? Infinity
+        const db = nearestSupport(b.currentPrice, [b.ema50, b.ema200, b.poc?.price ?? null])?.distancePct ?? Infinity
+        return da - db
+      })
+    }
     return list
   }, [coreAssets, cryptoSort])
 
@@ -471,6 +502,13 @@ export default function ATHDashboard() {
     }
     if (etfSort === "marketcap") {
       return list.sort((a, b) => b.marketCap - a.marketCap)
+    }
+    if (etfSort === "nearest") {
+      return list.sort((a, b) => {
+        const da = nearestSupport(a.currentPrice, [a.ema50, a.ema200, a.poc?.price ?? null])?.distancePct ?? Infinity
+        const db = nearestSupport(b.currentPrice, [b.ema50, b.ema200, b.poc?.price ?? null])?.distancePct ?? Infinity
+        return da - db
+      })
     }
     return list
   }, [etfs, etfSort])
@@ -661,7 +699,9 @@ export default function ATHDashboard() {
               <strong className="text-text-primary">Long-term supports</strong> on each card — weekly EMA 50/200 and the 5-year
               volume-profile POC — show the next big support below the price and how far away it is.
               Support prices are <span className="font-semibold text-accent-green">green</span>, resistance prices are{" "}
-              <span className="font-semibold text-accent-red">red</span>. Weekly RSI ≤ 30 is flagged Oversold.
+              <span className="font-semibold text-accent-red">red</span>. The closest support is marked{" "}
+              <span className="font-semibold text-accent-blue">ใกล้สุด</span> — use the Nearest Support sort to bring
+              the assets sitting closest to support to the top. Weekly RSI ≤ 30 is flagged Oversold.
             </p>
             <div className="flex flex-wrap gap-2">
               {[
