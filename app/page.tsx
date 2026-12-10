@@ -192,8 +192,13 @@ function AssetCard({
     { key: "ema200", price: ema200 },
     { key: "poc", price: poc?.price ?? null },
   ])
+  const nearest = nearestSupport(currentPrice, [ema50, ema200, poc?.price ?? null])
+  const nearestLabel = nearestKey === "ema50" ? "EMA 50" : nearestKey === "ema200" ? "EMA 200" : "POC 5y"
   const nearestBadge = (key: string) =>
     nearestKey === key ? <span className="font-semibold text-accent-blue"> · ใกล้สุด</span> : null
+  // Compact card: only the essentials show by default (nearest support +
+  // DCA verdict). The full EMA / POC / RSI rows live behind รายละเอียด.
+  const [expanded, setExpanded] = useState(false)
   const fmtPrice = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   return (
@@ -204,7 +209,7 @@ function AssetCard({
         </div>
         <div className="min-w-0 flex-1 text-right">
           <div className="font-mono text-xs font-semibold text-text-primary">{ticker}</div>
-          <div className="font-mono text-[9px] leading-tight text-text-muted truncate" title={name}>{name}</div>
+          <div className="font-mono text-[10px] leading-tight text-text-muted truncate" title={name}>{name}</div>
         </div>
       </div>
 
@@ -244,60 +249,84 @@ function AssetCard({
         <span>ATH</span><span>23.6%</span><span>38.2%</span><span>50%</span><span>61.8%</span><span>78.6%</span>
       </div>
 
-      {/* EMA, RSI, long-term supports & DCA Section */}
-      <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-secondary space-y-1">
+      {/* Compact essentials: nearest support + expandable details */}
+      <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[11px] text-text-secondary space-y-1.5">
         <div className="flex justify-between">
-          <span>W.EMA 50</span>
-          <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
-            {ema50 ? `${fmtPrice(ema50)}` : "N/A"}
-            {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
-            {ema50 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema50)}</span> : null}
-            {ema50 ? nearestBadge("ema50") : null}
-          </span>
-        </div>
-        <div className="flex justify-between">
-          <span>W.EMA 200</span>
-          <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
-            {ema200 ? `${fmtPrice(ema200)}` : "N/A"}
-            {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
-            {ema200 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema200)}</span> : null}
-            {ema200 ? nearestBadge("ema200") : null}
-          </span>
-        </div>
-        {poc ? (
-          <div className="flex justify-between">
-            <span>POC 5y</span>
-            <span className={`font-semibold ${levelColor(poc.price)}`}>
-              {fmtPrice(poc.price)} <span className="font-normal whitespace-nowrap">· {distLabel(poc.price)}</span>
-              {nearestBadge("poc")}
+          <span>รับใกล้สุด</span>
+          {nearest ? (
+            <span className="font-semibold text-accent-green">
+              {nearestLabel} {fmtPrice(nearest.price)}{" "}
+              <span className="font-normal whitespace-nowrap">· {distLabel(nearest.price)}</span>
+              <span className="font-semibold text-accent-blue"> · ใกล้สุด</span>
             </span>
-          </div>
-        ) : null}
-        <div className="flex justify-between">
-          <span>Structure</span>
-          {ema50 && ema200 ? (
-            ema50 >= ema200 ? (
-              <span className="font-bold text-accent-green">Golden ▲</span>
-            ) : (
-              <span className="font-bold text-accent-red">Death ▼</span>
-            )
           ) : (
-            <span className="text-text-muted">N/A</span>
+            <span className="text-text-muted">ไม่มีแนวรับใต้ราคา</span>
           )}
         </div>
-        <div className="flex justify-between">
-          <span>W.RSI (14)</span>
-          <span className={`font-semibold ${rsi && rsi <= 45 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
-            {rsi ? rsi.toFixed(1) : "N/A"}
-            {rsi && rsi <= 30 ? <span> · Oversold</span> : rsi && rsi <= 40 ? <span className="font-normal text-text-muted"> · ใกล้ Oversold</span> : null}
-          </span>
-        </div>
+
+        {expanded ? (
+          <>
+            <div className="flex justify-between">
+              <span>W.EMA 50</span>
+              <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
+                {ema50 ? `${fmtPrice(ema50)}` : "N/A"}
+                {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
+                {ema50 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema50)}</span> : null}
+                {ema50 ? nearestBadge("ema50") : null}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>W.EMA 200</span>
+              <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
+                {ema200 ? `${fmtPrice(ema200)}` : "N/A"}
+                {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
+                {ema200 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema200)}</span> : null}
+                {ema200 ? nearestBadge("ema200") : null}
+              </span>
+            </div>
+            {poc ? (
+              <div className="flex justify-between">
+                <span>POC 5y</span>
+                <span className={`font-semibold ${levelColor(poc.price)}`}>
+                  {fmtPrice(poc.price)} <span className="font-normal whitespace-nowrap">· {distLabel(poc.price)}</span>
+                  {nearestBadge("poc")}
+                </span>
+              </div>
+            ) : null}
+            <div className="flex justify-between">
+              <span>Structure</span>
+              {ema50 && ema200 ? (
+                ema50 >= ema200 ? (
+                  <span className="font-bold text-accent-green">Golden ▲</span>
+                ) : (
+                  <span className="font-bold text-accent-red">Death ▼</span>
+                )
+              ) : (
+                <span className="text-text-muted">N/A</span>
+              )}
+            </div>
+            <div className="flex justify-between">
+              <span>W.RSI (14)</span>
+              <span className={`font-semibold ${rsi && rsi <= 45 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
+                {rsi ? rsi.toFixed(1) : "N/A"}
+                {rsi && rsi <= 30 ? <span> · Oversold</span> : rsi && rsi <= 40 ? <span className="font-normal text-text-muted"> · ใกล้ Oversold</span> : null}
+              </span>
+            </div>
+          </>
+        ) : null}
+
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="w-full rounded-md border border-bg-border/50 bg-bg-base/60 py-1 text-center font-mono text-[10px] text-text-muted hover:text-text-primary"
+        >
+          {expanded ? "ซ่อนรายละเอียด ▴" : "รายละเอียด ▸"}
+        </button>
 
         {/* DCA Multiplier Badge */}
-        <div className="mt-2 flex items-center justify-between rounded-lg bg-bg-base/80 p-1.5 border border-bg-border/50 text-[10px]">
-          <span className="text-text-secondary uppercase text-[9px] tracking-wider">DCA Action</span>
+        <div className="mt-2 flex items-center justify-between rounded-lg bg-bg-base/80 p-1.5 border border-bg-border/50 text-[11px]">
+          <span className="text-text-secondary uppercase text-[10px] tracking-wider">DCA Action</span>
           <div className="flex items-center gap-1.5">
-            <span className={`font-bold rounded-md px-1.5 py-0.5 text-[10px] ${
+            <span className={`font-bold rounded-md px-1.5 py-0.5 text-[11px] ${
               dcaMultiplier >= 1.7 
                 ? "bg-accent-green/20 text-accent-green border border-accent-green/30" 
                 : dcaMultiplier >= 1.2 
@@ -308,7 +337,7 @@ function AssetCard({
             }`}>
               {dcaMultiplier.toFixed(1)}x
             </span>
-            <span className={`font-semibold text-[9px] uppercase tracking-wider ${
+            <span className={`font-semibold text-[10px] uppercase tracking-wider ${
               dcaMultiplier >= 1.7 
                 ? "text-accent-green" 
                 : dcaMultiplier >= 1.2 
@@ -323,7 +352,7 @@ function AssetCard({
         </div>
 
         {/* 3-Dot scorecard */}
-        <div className="mt-2 flex items-center justify-center gap-3.5 border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-muted">
+        <div className="mt-2 flex items-center justify-center gap-3.5 border-t border-bg-border/30 pt-2 font-mono text-[10px] text-text-muted">
           {/* FIB dot */}
           <div className="flex items-center gap-1">
             <span className={`h-1.5 w-1.5 rounded-full ${drawdownPct >= 38.2 ? "bg-accent-green animate-pulse" : "bg-accent-red"}`} />
@@ -397,9 +426,12 @@ export default function ATHDashboard() {
   const [data, setData] = useState<ATHResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [cryptoSort, setCryptoSort] = useState<SortType>("drawdown")
-  const [etfSort, setEtfSort] = useState<SortType>("drawdown")
-  const [targetSort, setTargetSort] = useState<SortType>("drawdown")
+  const [cryptoSort, setCryptoSort] = useState<SortType>("nearest")
+  const [etfSort, setEtfSort] = useState<SortType>("nearest")
+  const [targetSort, setTargetSort] = useState<SortType>("nearest")
+  // Cards vs table view. Table shows all 29 assets in one sortable list.
+  const [view, setView] = useState<"cards" | "table">("cards")
+  const [tableSort, setTableSort] = useState<{ key: "name" | "price" | "drawdown" | "nearest" | "dca" | "rsi"; dir: 1 | -1 }>({ key: "nearest", dir: 1 })
 
   useEffect(() => {
     let alive = true
@@ -543,6 +575,51 @@ export default function ATHDashboard() {
   const yahooAssets = allAssets.filter((a) => a.source === "yahoo").length
   const refAssets = allAssets.filter((a) => a.source === "reference").length
 
+  // One row per asset for the table view + top picks: nearest long-term
+  // support (EMA 50/200 or POC 5y) and its distance.
+  const tableRows = allAssets.map((a: any) => {
+    const near = nearestSupport(a.currentPrice, [a.ema50, a.ema200, a.poc?.price ?? null])
+    const key = nearestSupportKey(a.currentPrice, [
+      { key: "ema50", price: a.ema50 },
+      { key: "ema200", price: a.ema200 },
+      { key: "poc", price: a.poc?.price ?? null },
+    ])
+    return {
+      key: a.ticker ?? a.id,
+      ticker: a.ticker ?? a.symbol,
+      name: a.name,
+      icon: a.icon,
+      currentPrice: a.currentPrice,
+      drawdownPct: a.drawdownPct,
+      dcaMultiplier: a.dcaMultiplier,
+      dcaStatus: a.dcaStatus,
+      rsi: a.rsi,
+      near,
+      nearLabel: key === "ema50" ? "EMA 50" : key === "ema200" ? "EMA 200" : "POC 5y",
+    }
+  })
+  const topPicks = tableRows
+    .filter((r) => r.near !== null)
+    .sort((x, y) => x.near!.distancePct - y.near!.distancePct)
+    .slice(0, 5)
+  const sortedTableRows = [...tableRows].sort((a, b) => {
+    const { key, dir } = tableSort
+    if (key === "name") return a.name.localeCompare(b.name) * dir
+    if (key === "price") return (a.currentPrice - b.currentPrice) * dir
+    if (key === "drawdown") return (b.drawdownPct - a.drawdownPct) * dir
+    if (key === "dca") return (b.dcaMultiplier - a.dcaMultiplier) * dir
+    if (key === "rsi") return ((a.rsi ?? 999) - (b.rsi ?? 999)) * dir
+    // nearest: closest support first; no support below price goes last.
+    if (a.near === null && b.near === null) return 0
+    if (a.near === null) return 1
+    if (b.near === null) return -1
+    return (a.near.distancePct - b.near.distancePct) * dir
+  })
+  const toggleTableSort = (key: typeof tableSort.key) =>
+    setTableSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: 1 }))
+  const sortArrow = (key: typeof tableSort.key) =>
+    tableSort.key === key ? (tableSort.dir === 1 ? " ▲" : " ▼") : ""
+
   return (
     <div className="space-y-8">
 
@@ -595,6 +672,37 @@ export default function ATHDashboard() {
         </div>
       </section>
 
+      {/* ─── Top Picks: closest to support ─── */}
+      <section className="rounded-2xl border border-accent-blue/30 bg-accent-blue/5 p-5">
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-lg font-bold text-text-primary">Top Picks — ใกล้แนวรับที่สุด</h2>
+          <span className="rounded bg-accent-blue/10 px-1.5 py-0.5 font-mono text-xs text-accent-blue">5 ตัว</span>
+        </div>
+        <p className="mt-1 font-mono text-xs text-text-muted">เรียงจากตัวที่อยู่ใกล้แนวรับระยะยาวที่สุด — เปิดมาดูแค่นี้ก็พอ</p>
+        <div className="mt-3 grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+          {topPicks.map((p) => (
+            <div key={p.key} className="rounded-xl border border-bg-border bg-bg-card p-3">
+              <div className="flex items-center gap-2">
+                <span className="text-lg">{p.icon}</span>
+                <div className="min-w-0">
+                  <div className="font-mono text-xs font-semibold text-text-primary">{p.ticker}</div>
+                  <div className="font-mono text-[10px] text-text-muted truncate" title={p.name}>{p.name}</div>
+                </div>
+              </div>
+              <div className="mt-2 font-display text-lg font-bold text-text-primary">
+                ${p.currentPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+              <div className="mt-1 font-mono text-[11px] font-semibold text-accent-green">
+                {p.nearLabel} ${p.near!.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ห่าง {p.near!.distancePct.toFixed(1)}%
+              </div>
+              <div className="mt-1 font-mono text-[11px] text-text-secondary">
+                DCA {p.dcaMultiplier.toFixed(1)}x · {p.dcaStatus}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* ─── Zone Distribution ─── */}
       <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
         <div className="flex items-center gap-2">
@@ -613,8 +721,67 @@ export default function ATHDashboard() {
         </div>
       </section>
 
+      {/* ─── View toggle: cards / table ─── */}
+      <div className="flex items-center justify-between gap-4">
+        <div className="font-mono text-xs text-text-muted">29 assets · เรียงค่าเริ่มต้น: ใกล้แนวรับที่สุด</div>
+        <div className="flex items-center gap-1 rounded-lg bg-bg-base p-0.5 border border-bg-border text-[11px] font-mono">
+          <button
+            onClick={() => setView("cards")}
+            className={`rounded-md px-2 py-0.5 transition-all ${view === "cards" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+          >
+            การ์ด
+          </button>
+          <button
+            onClick={() => setView("table")}
+            className={`rounded-md px-2 py-0.5 transition-all ${view === "table" ? "bg-bg-card text-text-primary border border-bg-border shadow-sm font-bold" : "text-text-muted hover:text-text-primary"}`}
+          >
+            ตาราง
+          </button>
+        </div>
+      </div>
+
+      {/* ─── Table view: all 29 assets in one sortable list ─── */}
+      {view === "table" && (
+        <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left font-mono text-[11px]">
+              <thead>
+                <tr className="border-b border-bg-border text-text-muted">
+                  <th className="py-2 pr-2"><button onClick={() => toggleTableSort("name")} className="hover:text-text-primary">ชื่อ{sortArrow("name")}</button></th>
+                  <th className="py-2 pr-2 text-right"><button onClick={() => toggleTableSort("price")} className="hover:text-text-primary">ราคา{sortArrow("price")}</button></th>
+                  <th className="py-2 pr-2 text-right"><button onClick={() => toggleTableSort("drawdown")} className="hover:text-text-primary">Drawdown{sortArrow("drawdown")}</button></th>
+                  <th className="py-2 pr-2 text-right"><button onClick={() => toggleTableSort("nearest")} className="hover:text-text-primary">รับใกล้สุด{sortArrow("nearest")}</button></th>
+                  <th className="py-2 pr-2 text-right"><button onClick={() => toggleTableSort("dca")} className="hover:text-text-primary">DCA{sortArrow("dca")}</button></th>
+                  <th className="py-2 text-right"><button onClick={() => toggleTableSort("rsi")} className="hover:text-text-primary">RSI{sortArrow("rsi")}</button></th>
+                </tr>
+              </thead>
+              <tbody>
+                {sortedTableRows.map((r) => (
+                  <tr key={r.key} className="border-b border-bg-border/30 text-text-primary">
+                    <td className="py-2 pr-2">
+                      <span className="mr-1.5">{r.icon}</span>
+                      <span className="font-semibold">{r.ticker}</span>{" "}
+                      <span className="text-text-muted">{r.name}</span>
+                    </td>
+                    <td className="py-2 pr-2 text-right">
+                      ${r.currentPrice.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2 pr-2 text-right font-bold">−{Math.abs(r.drawdownPct).toFixed(1)}%</td>
+                    <td className="py-2 pr-2 text-right font-semibold text-accent-green">
+                      {r.near ? `${r.nearLabel} $${r.near.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ห่าง ${r.near.distancePct.toFixed(1)}%` : <span className="text-text-muted">—</span>}
+                    </td>
+                    <td className="py-2 pr-2 text-right">{r.dcaMultiplier.toFixed(1)}x · {r.dcaStatus}</td>
+                    <td className="py-2 text-right">{r.rsi != null ? r.rsi.toFixed(1) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       {/* ─── Target Accumulation Assets ─── */}
-      {targetAssets.length > 0 && (
+      {targetAssets.length > 0 && view === "cards" && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
@@ -638,7 +805,7 @@ export default function ATHDashboard() {
       )}
 
       {/* ─── Crypto & Gold ─── */}
-      {sortedCoreAssets.length > 0 && (
+      {sortedCoreAssets.length > 0 && view === "cards" && (
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
@@ -662,6 +829,7 @@ export default function ATHDashboard() {
       )}
 
       {/* ─── Global Sectors ─── */}
+      {view === "cards" && (
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-2">
@@ -684,6 +852,7 @@ export default function ATHDashboard() {
           ))}
         </div>
       </section>
+      )}
 
       {/* ─── Legend ─── */}
       <section className="rounded-2xl border border-bg-border bg-bg-card p-5">
@@ -702,6 +871,11 @@ export default function ATHDashboard() {
               <span className="font-semibold text-accent-red">red</span>. The closest support is marked{" "}
               <span className="font-semibold text-accent-blue">ใกล้สุด</span> — use the Nearest Support sort to bring
               the assets sitting closest to support to the top. Weekly RSI ≤ 30 is flagged Oversold.
+            </p>
+            <p className="text-sm leading-6 text-text-secondary">
+              <strong className="text-text-primary">Quick scan</strong> — Top Picks lists the 5 assets closest to support.
+              Cards show only the essentials (nearest support + DCA verdict); tap รายละเอียด for the full
+              EMA / POC / RSI rows, or switch to ตาราง to scan all 29 assets in one sortable table.
             </p>
             <div className="flex flex-wrap gap-2">
               {[
