@@ -10,10 +10,10 @@ export async function GET(
   { params }: { params: { coin: string } }
 ) {
   const { coin } = params
-  // All 8 tracked coins. Hyperliquid's CoinGecko id is "hyperliquid"
+  // All 5 tracked coins. Hyperliquid's CoinGecko id is "hyperliquid"
   // ("hyperliquid-spot" 404s), verified live Dec 2026: OHLC + market
-  // chart both return data for hyperliquid, uniswap, aave and astar.
-  const validCoins = ["bitcoin", "ethereum", "solana", "binancecoin", "hyperliquid", "uniswap", "aave", "astar"]
+  // chart both return data for hyperliquid.
+  const validCoins = ["bitcoin", "ethereum", "solana", "binancecoin", "hyperliquid"]
 
   if (!validCoins.includes(coin)) {
     return NextResponse.json({ error: "Invalid coin" }, { status: 400 })

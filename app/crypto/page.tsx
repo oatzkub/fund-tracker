@@ -98,7 +98,7 @@ export default function CryptoPage() {
       <div>
         <h1 className="font-display text-3xl font-bold text-text-primary">Crypto Trailing Stop</h1>
         <p className="mt-1 text-sm text-text-secondary">
-          Monitor BTC, ETH, SOL, BNB, HYPE, UNI, AAVE and ASTR with a simple local-high trailing stop rule.
+          Monitor BTC, ETH, SOL, BNB and HYPE with a simple local-high trailing stop rule.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <MarketStatus />

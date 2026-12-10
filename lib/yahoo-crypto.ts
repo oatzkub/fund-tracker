@@ -7,12 +7,11 @@
 //
 // Ticker mapping verified live 4 Dec 2026 (query1.finance.yahoo.com
 // /v8/finance/chart/{ticker}?interval=1d&range=1d returns
-// meta.regularMarketPrice for all 8):
+// meta.regularMarketPrice for all 5):
 //   bitcoin BTC-USD, ethereum ETH-USD, solana SOL-USD,
-//   binancecoin BNB-USD, aave AAVE-USD, astar ASTR-USD
-//   hyperliquid HYPE32196-USD, uniswap UNI7083-USD
-// NOTE: plain HYPE-USD / UNI-USD return "Not Found" on Yahoo - those two
-// coins only exist under Yahoo's numeric crypto ids. If Yahoo ever
+//   binancecoin BNB-USD, hyperliquid HYPE32196-USD
+// NOTE: plain HYPE-USD returns "Not Found" on Yahoo - that coin only
+// exists under Yahoo's numeric crypto id. If Yahoo ever
 // renames/delists one of these tickers, that coin is simply omitted from
 // the fallback (never priced from a wrong symbol, never invented).
 
@@ -27,9 +26,6 @@ export const YAHOO_CRYPTO_TICKERS: Record<CoinId, string> = {
   solana: "SOL-USD",
   binancecoin: "BNB-USD",
   hyperliquid: "HYPE32196-USD",
-  uniswap: "UNI7083-USD",
-  aave: "AAVE-USD",
-  astar: "ASTR-USD",
 }
 
 interface YahooChartMeta {
@@ -117,7 +113,7 @@ export async function fetchYahooCryptoPrice(coinId: CoinId): Promise<CoinPrice |
   }
 }
 
-// All 8 coins in parallel, one Yahoo request per ticker. Coins whose
+// All 5 coins in parallel, one Yahoo request per ticker. Coins whose
 // ticker fails are omitted (never invented); the caller decides whether
 // an empty result is a 503.
 export async function fetchYahooCryptoPrices(): Promise<CoinPrice[]> {

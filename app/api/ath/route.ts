@@ -15,9 +15,6 @@ const COIN_ICONS: Record<string, string> = {
   solana: "◎",
   binancecoin: "⬡",
   hyperliquid: "💧",
-  uniswap: "🦄",
-  aave: "👻",
-  astar: "✶",
 }
 
 const ETF_TICKERS = ["IXN", "IXG", "RXI", "IXP", "EXI", "IXC", "KXI", "PICK", "IXJ", "JXI", "REET", "GLDM", "USDTHB=X"]
@@ -71,7 +68,7 @@ const CG_HEADERS: Record<string, string> = {
 async function fetchCryptoPrices() {
   // CoinGecko id for Hyperliquid is "hyperliquid" ("hyperliquid-spot"
   // returns no data), verified live Dec 2026.
-  const ids = "bitcoin,ethereum,solana,binancecoin,hyperliquid,uniswap,aave,astar"
+  const ids = "bitcoin,ethereum,solana,binancecoin,hyperliquid"
   try {
     const res = await fetchWithRetry(
       `https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=${ids}&order=market_cap_desc&per_page=10&page=1&sparkline=false&price_change_percentage=24h,7d`,
@@ -87,9 +84,9 @@ async function fetchCryptoPrices() {
 async function fetchCryptoWeeklyData(coinId: string) {
   try {
     // Use the verified Yahoo ticker mapping (lib/yahoo-crypto.ts):
-    // plain "UNI-USD" / "HYPE-USD" return Not Found on Yahoo, so the
-    // old `${symbol}-USD` construction silently dropped UNI/HYPE weekly
-    // data (null EMA/RSI/sparkline) for those two coins.
+    // plain "HYPE-USD" returns Not Found on Yahoo, so the
+    // old `${symbol}-USD` construction silently dropped HYPE weekly
+    // data (null EMA/RSI/sparkline) for that coin.
     const ticker = YAHOO_CRYPTO_TICKERS[coinId as keyof typeof YAHOO_CRYPTO_TICKERS] ?? `${coinId}-USD`
     const data = await safeFetch<any>(`https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1wk&range=5y`)
     const result = data?.chart?.result?.[0]
@@ -262,7 +259,7 @@ export async function GET() {
   // their `ath` is the 52-week high, NOT the all-time high - see
   // lib/yahoo-crypto.ts - so they get highLabel "52W High" below.
   const cgIds = new Set(cgCoins.map((c) => c.id as string))
-  const yahooCoins: any[] = cgIds.size < 8 ? await fetchYahooCryptoPrices() : []
+  const yahooCoins: any[] = cgIds.size < 5 ? await fetchYahooCryptoPrices() : []
   const yahooFallbackIds = new Set<string>()
   const cryptoCoins: any[] = [...cgCoins]
   for (const y of yahooCoins) {

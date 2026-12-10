@@ -19,9 +19,6 @@ export const TRACKED_COINS = {
   solana:   { id: "solana",   symbol: "SOL", name: "Solana",   color: "#9945ff" },
   binancecoin: { id: "binancecoin", symbol: "BNB", name: "BNB", color: "#f0b90b" },
   hyperliquid: { id: "hyperliquid", symbol: "HYPE", name: "Hyperliquid", color: "#2dd4bf" },
-  uniswap:  { id: "uniswap",  symbol: "UNI", name: "Uniswap",  color: "#ff007a" },
-  aave:     { id: "aave",     symbol: "AAVE", name: "Aave",     color: "#b6509e" },
-  astar:    { id: "astar",    symbol: "ASTR", name: "Astar",    color: "#f59e0b" },
 } as const
 
 export type CoinId = keyof typeof TRACKED_COINS

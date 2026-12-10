@@ -4,9 +4,9 @@ import { fetchYahooCryptoPrices } from "@/lib/yahoo-crypto"
 
 export const dynamic = "force-dynamic" // always fetch fresh prices; CDN cache is disabled in vercel.json
 
-// All 8 tracked coins (same ids as /api/ath). Hyperliquid's CoinGecko id
+// All 5 tracked coins (same ids as /api/ath). Hyperliquid's CoinGecko id
 // is "hyperliquid" - "hyperliquid-spot" returns no data.
-const COIN_IDS = "bitcoin,ethereum,solana,binancecoin,hyperliquid,uniswap,aave,astar"
+const COIN_IDS = "bitcoin,ethereum,solana,binancecoin,hyperliquid"
 const COIN_ID_LIST = COIN_IDS.split(",")
 
 export async function GET() {
