@@ -586,7 +586,9 @@ export default function ATHDashboard() {
     ])
     return {
       key: a.ticker ?? a.id,
-      ticker: a.ticker ?? a.symbol,
+      // Cards show USD/THB, not the Yahoo ticker USDTHB=X - keep the
+      // label consistent everywhere.
+      ticker: a.ticker === "USDTHB=X" ? "USD/THB" : (a.ticker ?? a.symbol),
       name: a.name,
       icon: a.icon,
       currentPrice: a.currentPrice,
