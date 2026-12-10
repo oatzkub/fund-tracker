@@ -16,7 +16,7 @@ Sector rotation dashboard with global sector ETFs and crypto trailing stops.
 - TypeScript
 - Tailwind CSS
 - Recharts
-- CoinGecko API
+- Yahoo Finance
 - SEC Thailand API
 
 ## Run locally
@@ -45,5 +45,7 @@ npm run test:rotation
 - The sector page is global ETF only.
 - The sector page accepts a one-time Alpha Vantage key in the UI without storing it.
 - Thai mutual fund references are blocked by validation.
-- Crypto prices come from CoinGecko public endpoints.
+- Crypto prices come from Yahoo Finance chart endpoints. The crypto
+  reference high shown is the 52-week high (Yahoo publishes no
+  all-time high), not the all-time high.
 - This project is for research and educational use only.

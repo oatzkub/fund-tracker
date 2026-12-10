@@ -1,9 +1,7 @@
-// Yahoo Finance fallback for crypto prices.
-//
-// CoinGecko is the PRIMARY source everywhere. Yahoo is used ONLY when a
-// CoinGecko request fails after its retries - Vercel's shared egress IP
-// is rate-limited by CoinGecko even with a demo key (Dec 2026), while
-// Yahoo Finance chart requests work fine from the same runtime.
+// Yahoo Finance is the ONLY source for crypto prices (CoinGecko was
+// removed 10 Dec 2026 - rate-limited from Vercel's shared egress IP
+// even with a demo key, while Yahoo Finance chart requests work fine
+// from the same runtime).
 //
 // Ticker mapping verified live 4 Dec 2026 (query1.finance.yahoo.com
 // /v8/finance/chart/{ticker}?interval=1d&range=1d returns
@@ -16,7 +14,7 @@
 // the fallback (never priced from a wrong symbol, never invented).
 
 import { fetchWithRetry } from "./fetch-retry"
-import { TRACKED_COINS, type CoinId, type CoinPrice, type OHLCData, type PricePoint } from "./coingecko"
+import { TRACKED_COINS, type CoinId, type CoinPrice, type OHLCData, type PricePoint } from "./coins"
 
 const YAHOO_BASE = "https://query1.finance.yahoo.com/v8/finance/chart"
 
@@ -68,7 +66,7 @@ async function fetchYahooChart(ticker: string, interval: string, range: string):
   }
 }
 
-// Current price for one coin, shaped like a CoinGecko CoinPrice.
+// Current price for one coin, shaped like a CoinPrice.
 // Honesty notes:
 // - 24h change is vs chartPreviousClose (yesterday's close, range=1d),
 //   the same basis Yahoo uses for its own daily change.
@@ -124,7 +122,7 @@ export async function fetchYahooCryptoPrices(): Promise<CoinPrice[]> {
 }
 
 // Daily OHLC + daily closes for one coin (90 days), same shape as the
-// CoinGecko history endpoint returns: { ohlc, prices }.
+// crypto history endpoint returns: { ohlc, prices }.
 export async function fetchYahooCryptoHistory(
   coinId: CoinId
 ): Promise<{ ohlc: OHLCData[]; prices: PricePoint[] } | null> {

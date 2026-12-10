@@ -477,7 +477,7 @@ export default function ATHDashboard() {
   const ddColor = getDrawdownStyle(stats.avgDrawdown)
   const liveCount = etfs.filter((s) => s.source === "live").length
   const allAssets = [...data.targetAssets, ...data.cryptos, ...data.sectors]
-  const liveAssets = allAssets.filter((a) => a.source === "live" || a.source === "coingecko").length
+  const liveAssets = allAssets.filter((a) => a.source === "live").length
   const yahooAssets = allAssets.filter((a) => a.source === "yahoo").length
   const refAssets = allAssets.filter((a) => a.source === "reference").length
 
@@ -762,7 +762,7 @@ export default function ATHDashboard() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-bg-border/30 pt-3 text-[10px] text-text-muted">
-          <span>Crypto via <span className="text-accent-green">CoinGecko & Yahoo Finance</span> · ~60s refresh</span>
+          <span>Crypto via <span className="text-accent-green">Yahoo Finance</span> · ~60s refresh</span>
           <span>ETF prices via <span className="text-accent-blue">Yahoo Finance</span></span>
           <span>Weekly Sparkline & Historical Data via <span className="text-accent-blue">Yahoo Finance (5 Years)</span></span>
           <span>ATH is <span className="text-accent-amber">reference data</span></span>
