@@ -243,7 +243,7 @@ function AssetCard({
           <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
             {ema50 ? `${fmtPrice(ema50)}` : "N/A"}
             {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
-            {ema50 ? <span className="font-normal text-text-muted"> · {distLabel(ema50)}</span> : null}
+            {ema50 ? <span className="font-normal whitespace-nowrap text-text-muted"> · {distLabel(ema50)}</span> : null}
           </span>
         </div>
         <div className="flex justify-between">
@@ -251,14 +251,14 @@ function AssetCard({
           <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
             {ema200 ? `${fmtPrice(ema200)}` : "N/A"}
             {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
-            {ema200 ? <span className="font-normal text-text-muted"> · {distLabel(ema200)}</span> : null}
+            {ema200 ? <span className="font-normal whitespace-nowrap text-text-muted"> · {distLabel(ema200)}</span> : null}
           </span>
         </div>
         {swingLow ? (
           <div className="flex justify-between">
             <span>Swing low 5y · {swingLow.date}</span>
             <span className="font-semibold text-text-primary">
-              {fmtPrice(swingLow.price)} <span className="font-normal text-text-muted">· {distLabel(swingLow.price)}</span>
+              {fmtPrice(swingLow.price)} <span className="font-normal whitespace-nowrap text-text-muted">· {distLabel(swingLow.price)}</span>
             </span>
           </div>
         ) : null}
@@ -266,7 +266,7 @@ function AssetCard({
           <div className="flex justify-between">
             <span>POC 5y · volume</span>
             <span className="font-semibold text-text-primary">
-              {fmtPrice(poc.price)} <span className="font-normal text-text-muted">· {distLabel(poc.price)}</span>
+              {fmtPrice(poc.price)} <span className="font-normal whitespace-nowrap text-text-muted">· {distLabel(poc.price)}</span>
             </span>
           </div>
         ) : null}
