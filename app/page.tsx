@@ -25,6 +25,8 @@ interface AssetBase {
   ema50: number | null
   ema200: number | null
   rsi: number | null
+  swingLow: { price: number; date: string } | null
+  poc: { price: number } | null
   dcaMultiplier: number
   dcaStatus: string
   marketCap: number
@@ -151,6 +153,8 @@ function AssetCard({
   ema50,
   ema200,
   rsi,
+  swingLow,
+  poc,
   dcaMultiplier,
   dcaStatus
 }: {
@@ -168,12 +172,21 @@ function AssetCard({
   ema50: number | null
   ema200: number | null
   rsi: number | null
+  swingLow: { price: number; date: string } | null
+  poc: { price: number } | null
   dcaMultiplier: number
   dcaStatus: string
 }) {
   const style = getDrawdownStyle(drawdownPct)
   const chartColor = getTrendColor(sparkline)
   const zone = getZoneLabel(drawdownPct)
+  // Long-term support distance: a level below the price is support (รับ),
+  // above it is resistance (ต้าน). % is how far the price sits from it.
+  const distLabel = (levelPrice: number) => {
+    const d = ((currentPrice - levelPrice) / currentPrice) * 100
+    return d >= 0 ? `รับ · ห่าง ${d.toFixed(1)}%` : `ต้าน · ห่าง ${Math.abs(d).toFixed(1)}%`
+  }
+  const fmtPrice = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   return (
     <div className={`group relative overflow-hidden rounded-2xl border border-bg-border ${style.bg} p-4 transition-all hover:border-opacity-60`}>
@@ -223,22 +236,40 @@ function AssetCard({
         <span>ATH</span><span>23.6%</span><span>38.2%</span><span>50%</span><span>61.8%</span><span>78.6%</span>
       </div>
 
-      {/* EMA, RSI & DCA Section */}
+      {/* EMA, RSI, long-term supports & DCA Section */}
       <div className="mt-2.5 border-t border-bg-border/30 pt-2 font-mono text-[9px] text-text-secondary space-y-1">
         <div className="flex justify-between">
           <span>W.EMA 50</span>
           <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
-            {ema50 ? `$${ema50.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+            {ema50 ? `${fmtPrice(ema50)}` : "N/A"}
             {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
+            {ema50 ? <span className="font-normal text-text-muted"> · {distLabel(ema50)}</span> : null}
           </span>
         </div>
         <div className="flex justify-between">
           <span>W.EMA 200</span>
           <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
-            {ema200 ? `$${ema200.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "N/A"}
+            {ema200 ? `${fmtPrice(ema200)}` : "N/A"}
             {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
+            {ema200 ? <span className="font-normal text-text-muted"> · {distLabel(ema200)}</span> : null}
           </span>
         </div>
+        {swingLow ? (
+          <div className="flex justify-between">
+            <span>Swing low 5y · {swingLow.date}</span>
+            <span className="font-semibold text-text-primary">
+              {fmtPrice(swingLow.price)} <span className="font-normal text-text-muted">· {distLabel(swingLow.price)}</span>
+            </span>
+          </div>
+        ) : null}
+        {poc ? (
+          <div className="flex justify-between">
+            <span>POC 5y · volume</span>
+            <span className="font-semibold text-text-primary">
+              {fmtPrice(poc.price)} <span className="font-normal text-text-muted">· {distLabel(poc.price)}</span>
+            </span>
+          </div>
+        ) : null}
         <div className="flex justify-between">
           <span>Structure</span>
           {ema50 && ema200 ? (
@@ -255,6 +286,7 @@ function AssetCard({
           <span>W.RSI (14)</span>
           <span className={`font-semibold ${rsi && rsi <= 45 ? "text-accent-green" : rsi && rsi >= 70 ? "text-accent-red" : "text-text-primary"}`}>
             {rsi ? rsi.toFixed(1) : "N/A"}
+            {rsi && rsi <= 30 ? <span> · Oversold</span> : rsi && rsi <= 40 ? <span className="font-normal text-text-muted"> · ใกล้ Oversold</span> : null}
           </span>
         </div>
 
@@ -568,6 +600,7 @@ export default function ATHDashboard() {
                 refAth={t.refAth} refAthDate={t.refAthDate} athDate={t.athDate}
                 drawdownPct={t.drawdownPct} sparkline={t.sparkline}
                 ema50={t.ema50} ema200={t.ema200} rsi={t.rsi}
+                swingLow={t.swingLow} poc={t.poc}
                 dcaMultiplier={t.dcaMultiplier} dcaStatus={t.dcaStatus} />
             ))}
           </div>
@@ -591,6 +624,7 @@ export default function ATHDashboard() {
                 refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
                 drawdownPct={c.drawdownPct} sparkline={c.sparkline}
                 ema50={c.ema50} ema200={c.ema200} rsi={c.rsi}
+                swingLow={c.swingLow} poc={c.poc}
                 dcaMultiplier={c.dcaMultiplier} dcaStatus={c.dcaStatus} />
             ))}
           </div>
@@ -615,6 +649,7 @@ export default function ATHDashboard() {
               refAth={s.refAth} refAthDate={s.refAthDate} athDate={s.athDate}
               drawdownPct={s.drawdownPct} sparkline={s.sparkline}
               ema50={s.ema50} ema200={s.ema200} rsi={s.rsi}
+              swingLow={s.swingLow} poc={s.poc}
               dcaMultiplier={s.dcaMultiplier} dcaStatus={s.dcaStatus} />
           ))}
         </div>
@@ -629,6 +664,11 @@ export default function ATHDashboard() {
             <p className="text-sm leading-6 text-text-secondary">
               <strong className="text-text-primary">Fibonacci levels</strong> measure how far an asset has fallen from its all-time high.
               The deeper the retracement, the better the potential entry for long-term accumulation.
+            </p>
+            <p className="text-sm leading-6 text-text-secondary">
+              <strong className="text-text-primary">Long-term supports</strong> on each card — weekly EMA 50/200, the 5-year swing low
+              and the 5-year volume-profile POC — show the next big support below the price and how far away it is.
+              A level above the price is resistance (ต้าน), not support. Weekly RSI ≤ 30 is flagged Oversold.
             </p>
             <div className="flex flex-wrap gap-2">
               {[

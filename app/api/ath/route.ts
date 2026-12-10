@@ -3,6 +3,7 @@ import {
   SECTOR_ATH_REFERENCE, SECTOR_ICONS, SECTOR_SHORT_NAMES,
   TARGET_ICONS, TARGET_DESCRIPTIONS, TARGET_ATH_REFERENCE, STATIC_MARKET_CAPS,
   calcDrawdownPct, getFibPrices, getFibZone, calculateEMA, calculateRSI,
+  computeLongTermLevels,
 } from "@/lib/dashboard-data"
 import { fetchWithRetry } from "@/lib/fetch-retry"
 import { YAHOO_CRYPTO_TICKERS, fetchYahooCryptoPrices } from "@/lib/yahoo-crypto"
@@ -33,7 +34,7 @@ interface YahooMeta {
 interface YahooResult {
   meta: YahooMeta
   timestamp?: number[]
-  indicators?: { quote: { close?: (number | null)[] }[] }
+  indicators?: { quote: { close?: (number | null)[]; volume?: (number | null)[] }[] }
 }
 
 async function safeFetch<T>(url: string, timeout = 8000): Promise<T | null> {
@@ -80,17 +81,34 @@ async function fetchCryptoWeeklyData(coinId: string) {
     const result = data?.chart?.result?.[0]
     if (!result) return null
 
-    const fullSparkline = extractSparkline(result)
-    const prices = fullSparkline.map((pt) => pt.p)
+    // Aligned weekly series (timestamp, close, volume) - filtered jointly
+    // so closes and volumes never shift out of alignment.
+    const rawCloses: (number | null)[] = result.indicators?.quote?.[0]?.close ?? []
+    const rawVolumes: (number | null)[] = result.indicators?.quote?.[0]?.volume ?? []
+    const rawTs: number[] = result.timestamp ?? []
+    const series = rawTs
+      .map((t, i) => ({ t, p: rawCloses[i] ?? 0, v: rawVolumes[i] ?? 0 }))
+      .filter((s) => s.p > 0)
+    const fullSparkline = series.map(({ t, p }) => ({ t, p }))
+    const prices = series.map((s) => s.p)
     const ema50 = calculateEMA(prices, 50)
     const ema200 = calculateEMA(prices, 200)
     const rsi = calculateRSI(prices, 14)
+    // Long-term supports from the same 5y weekly series: 5y swing low
+    // and volume-profile POC (see lib/dashboard-data).
+    const { swingLow, poc } = computeLongTermLevels(
+      prices,
+      series.map((s) => s.t),
+      series.map((s) => s.v)
+    )
 
     return {
       sparkline: fullSparkline.slice(-52), // Last 52 weeks
       ema50: ema50 ? +ema50.toFixed(2) : null,
       ema200: ema200 ? +ema200.toFixed(2) : null,
       rsi: rsi ? +rsi.toFixed(1) : null,
+      swingLow,
+      poc,
     }
   } catch {
     return null
@@ -141,6 +159,18 @@ async function fetchYahooAsset(ticker: string) {
   const ema50 = calculateEMA(prices, 50)
   const ema200 = calculateEMA(prices, 200)
   const rsi = calculateRSI(prices, 14)
+  // Long-term supports from the same 5y weekly series: 5y swing low and
+  // volume-profile POC (see lib/dashboard-data). Volumes are aligned to
+  // the filtered sparkline by timestamp, not by index.
+  const weeklyVolumes = weeklyResult.indicators?.quote?.[0]?.volume ?? []
+  const weeklyTs: number[] = weeklyResult.timestamp ?? []
+  const volByTime = new Map<number, number>()
+  weeklyTs.forEach((t, i) => volByTime.set(t, weeklyVolumes[i] ?? 0))
+  const { swingLow, poc } = computeLongTermLevels(
+    prices,
+    fullSparkline.map((pt) => pt.t),
+    fullSparkline.map((pt) => volByTime.get(pt.t) ?? 0)
+  )
 
   return {
     currentPrice: weeklyResult.meta.regularMarketPrice,
@@ -150,6 +180,8 @@ async function fetchYahooAsset(ticker: string) {
     ema50: ema50 ? +ema50.toFixed(2) : null,
     ema200: ema200 ? +ema200.toFixed(2) : null,
     rsi: rsi ? +rsi.toFixed(1) : null,
+    swingLow,
+    poc,
   }
 }
 
@@ -230,6 +262,8 @@ export async function GET() {
       ema50,
       ema200,
       rsi,
+      swingLow: yahoo?.swingLow ?? null,
+      poc: yahoo?.poc ?? null,
       dcaMultiplier: multiplier,
       dcaStatus: status,
       source: yahoo ? "live" : "reference",
@@ -274,6 +308,8 @@ export async function GET() {
       ema50,
       ema200,
       rsi,
+      swingLow: weeklyData?.swingLow ?? null,
+      poc: weeklyData?.poc ?? null,
       dcaMultiplier: multiplier,
       dcaStatus: status,
       source: "yahoo",
@@ -316,6 +352,8 @@ export async function GET() {
       ema50,
       ema200,
       rsi,
+      swingLow: yahoo?.swingLow ?? null,
+      poc: yahoo?.poc ?? null,
       dcaMultiplier: multiplier,
       dcaStatus: status,
       source: yahoo ? "live" : "reference",

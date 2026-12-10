@@ -233,6 +233,59 @@ export function getFibPrices(ath: number): { level: number; price: number }[] {
   return FIB_LEVELS.map(f => ({ level: f, price: +(ath * (1 - f)).toFixed(2) }))
 }
 
+export interface SwingLow {
+  price: number
+  date: string // "YYYY-MM" of the lowest weekly close
+}
+
+export interface LongTermLevels {
+  swingLow: SwingLow | null
+  poc: { price: number } | null
+}
+
+// Long-term support levels from a weekly price/volume series (5 years):
+// - swingLow: the lowest weekly close in the series, with its month.
+// - poc: Point of Control from a volume profile - weekly closes bucketed
+//   into 24 price bins, volume summed per bin; the bin with the most
+//   volume wins and the POC is its midpoint. This is the price where the
+//   most trading happened, so it tends to act as long-term support /
+//   resistance. Returns nulls when the series is too short or volume is
+//   missing (e.g. forex pairs have no volume).
+export function computeLongTermLevels(
+  closes: number[],
+  timestamps: number[],
+  volumes: (number | null)[]
+): LongTermLevels {
+  const points = closes
+    .map((p, i) => ({ p, t: timestamps[i] ?? 0, v: volumes[i] ?? 0 }))
+    .filter((pt) => pt.p > 0 && pt.t > 0)
+  if (points.length < 10) return { swingLow: null, poc: null }
+
+  let low = points[0]
+  for (const pt of points) if (pt.p < low.p) low = pt
+  const swingLow: SwingLow = {
+    price: +low.p.toFixed(2),
+    date: new Date(low.t * 1000).toISOString().slice(0, 7),
+  }
+
+  const min = Math.min(...points.map((pt) => pt.p))
+  const max = Math.max(...points.map((pt) => pt.p))
+  const BINS = 24
+  const width = (max - min) / BINS
+  if (width <= 0) return { swingLow, poc: null }
+  const volByBin = new Array<number>(BINS).fill(0)
+  for (const pt of points) {
+    const idx = Math.min(BINS - 1, Math.floor((pt.p - min) / width))
+    volByBin[idx] += pt.v
+  }
+  const totalVol = volByBin.reduce((a, b) => a + b, 0)
+  if (totalVol <= 0) return { swingLow, poc: null }
+  let best = 0
+  for (let i = 1; i < BINS; i++) if (volByBin[i] > volByBin[best]) best = i
+  const poc = { price: +((min + (best + 0.5) * width).toFixed(2)) }
+  return { swingLow, poc }
+}
+
 export function getDrawdownStyle(drawdownPct: number): { text: string; bg: string; bar: string } {
   if (drawdownPct <= 23.6) return { text: "text-accent-green", bg: "bg-accent-green/10", bar: "bg-accent-green" }
   if (drawdownPct <= 38.2) return { text: "text-accent-amber", bg: "bg-accent-amber/10", bar: "bg-accent-amber" }
