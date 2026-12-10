@@ -25,7 +25,6 @@ interface AssetBase {
   ema50: number | null
   ema200: number | null
   rsi: number | null
-  swingLow: { price: number; date: string } | null
   poc: { price: number } | null
   dcaMultiplier: number
   dcaStatus: string
@@ -153,7 +152,6 @@ function AssetCard({
   ema50,
   ema200,
   rsi,
-  swingLow,
   poc,
   dcaMultiplier,
   dcaStatus
@@ -172,7 +170,6 @@ function AssetCard({
   ema50: number | null
   ema200: number | null
   rsi: number | null
-  swingLow: { price: number; date: string } | null
   poc: { price: number } | null
   dcaMultiplier: number
   dcaStatus: string
@@ -186,6 +183,9 @@ function AssetCard({
     const d = ((currentPrice - levelPrice) / currentPrice) * 100
     return d >= 0 ? `รับ · ห่าง ${d.toFixed(1)}%` : `ต้าน · ห่าง ${Math.abs(d).toFixed(1)}%`
   }
+  // Support prices are green, resistance prices are red.
+  const levelColor = (levelPrice: number) =>
+    currentPrice >= levelPrice ? "text-accent-green" : "text-accent-red"
   const fmtPrice = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
   return (
@@ -243,7 +243,7 @@ function AssetCard({
           <span className={`font-semibold ${ema50 && currentPrice >= ema50 ? "text-accent-green" : "text-accent-red"}`}>
             {ema50 ? `${fmtPrice(ema50)}` : "N/A"}
             {ema50 && (currentPrice >= ema50 ? " ▲" : " ▼")}
-            {ema50 ? <span className="font-normal whitespace-nowrap text-text-muted"> · {distLabel(ema50)}</span> : null}
+            {ema50 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema50)}</span> : null}
           </span>
         </div>
         <div className="flex justify-between">
@@ -251,22 +251,14 @@ function AssetCard({
           <span className={`font-semibold ${ema200 && currentPrice >= ema200 ? "text-accent-green" : "text-accent-red"}`}>
             {ema200 ? `${fmtPrice(ema200)}` : "N/A"}
             {ema200 && (currentPrice >= ema200 ? " ▲" : " ▼")}
-            {ema200 ? <span className="font-normal whitespace-nowrap text-text-muted"> · {distLabel(ema200)}</span> : null}
+            {ema200 ? <span className="font-normal whitespace-nowrap"> · {distLabel(ema200)}</span> : null}
           </span>
         </div>
-        {swingLow ? (
-          <div className="flex justify-between">
-            <span>Swing low 5y · {swingLow.date}</span>
-            <span className="font-semibold text-text-primary">
-              {fmtPrice(swingLow.price)} <span className="font-normal whitespace-nowrap text-text-muted">· {distLabel(swingLow.price)}</span>
-            </span>
-          </div>
-        ) : null}
         {poc ? (
           <div className="flex justify-between">
             <span>POC 5y · volume</span>
-            <span className="font-semibold text-text-primary">
-              {fmtPrice(poc.price)} <span className="font-normal whitespace-nowrap text-text-muted">· {distLabel(poc.price)}</span>
+            <span className={`font-semibold ${levelColor(poc.price)}`}>
+              {fmtPrice(poc.price)} <span className="font-normal whitespace-nowrap">· {distLabel(poc.price)}</span>
             </span>
           </div>
         ) : null}
@@ -600,7 +592,7 @@ export default function ATHDashboard() {
                 refAth={t.refAth} refAthDate={t.refAthDate} athDate={t.athDate}
                 drawdownPct={t.drawdownPct} sparkline={t.sparkline}
                 ema50={t.ema50} ema200={t.ema200} rsi={t.rsi}
-                swingLow={t.swingLow} poc={t.poc}
+                poc={t.poc}
                 dcaMultiplier={t.dcaMultiplier} dcaStatus={t.dcaStatus} />
             ))}
           </div>
@@ -624,7 +616,7 @@ export default function ATHDashboard() {
                 refAth={c.refAth} refAthDate={c.refAthDate} athDate={c.athDate}
                 drawdownPct={c.drawdownPct} sparkline={c.sparkline}
                 ema50={c.ema50} ema200={c.ema200} rsi={c.rsi}
-                swingLow={c.swingLow} poc={c.poc}
+                poc={c.poc}
                 dcaMultiplier={c.dcaMultiplier} dcaStatus={c.dcaStatus} />
             ))}
           </div>
@@ -649,7 +641,7 @@ export default function ATHDashboard() {
               refAth={s.refAth} refAthDate={s.refAthDate} athDate={s.athDate}
               drawdownPct={s.drawdownPct} sparkline={s.sparkline}
               ema50={s.ema50} ema200={s.ema200} rsi={s.rsi}
-              swingLow={s.swingLow} poc={s.poc}
+              poc={s.poc}
               dcaMultiplier={s.dcaMultiplier} dcaStatus={s.dcaStatus} />
           ))}
         </div>
@@ -666,9 +658,10 @@ export default function ATHDashboard() {
               The deeper the retracement, the better the potential entry for long-term accumulation.
             </p>
             <p className="text-sm leading-6 text-text-secondary">
-              <strong className="text-text-primary">Long-term supports</strong> on each card — weekly EMA 50/200, the 5-year swing low
-              and the 5-year volume-profile POC — show the next big support below the price and how far away it is.
-              A level above the price is resistance (ต้าน), not support. Weekly RSI ≤ 30 is flagged Oversold.
+              <strong className="text-text-primary">Long-term supports</strong> on each card — weekly EMA 50/200 and the 5-year
+              volume-profile POC — show the next big support below the price and how far away it is.
+              Support prices are <span className="font-semibold text-accent-green">green</span>, resistance prices are{" "}
+              <span className="font-semibold text-accent-red">red</span>. Weekly RSI ≤ 30 is flagged Oversold.
             </p>
             <div className="flex flex-wrap gap-2">
               {[
